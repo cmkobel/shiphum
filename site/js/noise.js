@@ -163,13 +163,31 @@ export function paths(wx, land, hour, centre, heard, { directions = DIRECTIONS, 
   return Array.from({ length: directions }, (_, d) => ({ ...pathConditions(wx, land, hour, centre, (d * 360) / directions, heard), soil }));
 }
 
-/** Level minus sound power at a distance and bearing from the centre of a finished table. */
+/**
+ * The order to calculate the paths of a table in: a fan that opens to both sides from the direction where the wind helps
+ * the sound most. That is upwind of a listener and downwind of a ship. It follows the mean wind, so it also opens evenly
+ * when the wind differs from place to place.
+ */
+export function fan(paths) {
+  const n = paths.length;
+  let north = 0, east = 0;
+  paths.forEach(({ weather }, d) => {
+    const tailwind = weather.reduce((sum, w) => sum + w.along[2], 0); // at 100 m
+    north += tailwind * Math.cos((d / n) * 360 * RAD);
+    east += tailwind * Math.sin((d / n) * 360 * RAD);
+  });
+  const middle = (Math.atan2(east, north) / (360 * RAD)) * n;
+  const away = paths.map((_, d) => Math.abs(((((d - middle) % n) + 1.5 * n) % n) - n / 2));
+  return [...paths.keys()].sort((a, b) => away[a] - away[b]);
+}
+
 /** Whether the two directions around a bearing are in a table that is still being filled. */
 export function covers(table, bearing) {
   const d = Math.floor((bearing / 360) * table.length);
   return !!table[d % table.length] && !!table[(d + 1) % table.length];
 }
 
+/** Level minus sound power at a distance and bearing from the centre of a finished table. */
 export function lookup(table, band, km, bearing) {
   const a = (bearing / 360) * table.length, a0 = Math.floor(a), fa = a - a0;
   const r = clamp(km / BIN - 0.5, 0, BINS - 1), r0 = Math.min(Math.floor(r), BINS - 2), fr = r - r0;

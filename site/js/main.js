@@ -2,7 +2,7 @@ import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from './weather.js';
 import { number } from './format.js';
 import { fromHash, pointPlace, search, toHash } from './places.js';
-import { BANDS, RANGE, covers, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
+import { BANDS, RANGE, covers, destination, fan, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
 import { combine, decodeTraffic, drawMoments, nearby, reaches } from './traffic.js';
 import { calculate } from './pool.js';
 import { noisePicture, trafficPicture } from './pictures.js';
@@ -208,11 +208,7 @@ function lookAhead() {
 async function compute(slot, request) {
   if (unable) return;
   const key = keyOf(request), all = paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil });
-  // Directions with ships go first, because the answer for the area needs only those. Then the ones with most tailwind,
-  // where the sound carries far, so that the pattern shows early.
-  const far = request.heard ? reaches(trafficHere().cells, all.length) : [];
-  const tailwind = all.map(({ weather }) => weather.reduce((sum, w) => sum + w.along[2], 0));
-  const order = [...all.keys()].sort((a, b) => !!far[b] - !!far[a] || tailwind[b] - tailwind[a]);
+  const order = fan(all);
   const rows = new Array(all.length), run = running[slot] = { key, rows, done: 0, total: all.length, begun: performance.now() };
   showProgress();
   try {

@@ -156,3 +156,20 @@ test('a bearing is covered when the directions on both sides are calculated', ()
   rows[7] = rows[0] = [];
   assert.deepEqual([315, 350, 359.9, 0, 10, 300].map((b) => N.covers(rows, b)), [true, true, true, false, false, false]);
 });
+
+test('the directions are calculated as a fan that opens from where the wind helps', () => {
+  // Wind from the west, but stronger in some directions than in others.
+  const blowing = (sign) => Array.from({ length: 16 }, (_, d) => {
+    const along = sign * (8 + 3 * (d % 2)) * Math.sin((d / 16) * 2 * Math.PI);
+    return { weather: Array.from({ length: 8 }, () => ({ along: Array(5).fill(along) })) };
+  });
+  for (const [sign, first] of [[-1, 12], [1, 4]]) { // to a listener: from the west; from a ship: to the east
+    const order = N.fan(blowing(sign));
+    assert.equal(order[0], first);
+    assert.deepEqual([...order].sort((a, b) => a - b), [...Array(16).keys()]);
+    for (let k = 1; k < 16; k++) { // always one connected piece
+      const done = new Set(order.slice(0, k));
+      assert.equal([...done].filter((d) => !done.has((d + 1) % 16)).length, 1);
+    }
+  }
+});
