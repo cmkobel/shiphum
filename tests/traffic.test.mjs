@@ -45,3 +45,11 @@ test('no ships means silence', () => {
   const out = T.combine(flat(-60), [], T.drawMoments([]), false);
   assert.equal(out.audible, 0); assert.equal(out.bands[0].middle, -Infinity);
 });
+
+test('directions without ships can be left out of a table', () => {
+  const cells = [{ ...cell(1), bearing: 95, km: 40 }, { ...cell(2), bearing: 352, km: 10 }], far = T.reaches(cells, 8);
+  assert.deepEqual(far.map(Math.round), [15, 0, 52, 52, 0, 0, 0, 15]);
+  const full = flat(-90), some = full.map((row, d) => (far[d] ? row : undefined)), moments = T.drawMoments(cells);
+  assert.deepEqual(T.combine(some, cells, moments, false), T.combine(full, cells, moments, false));
+  assert.equal(T.combine([full[0]], [], T.drawMoments([]), false).audible, 0);
+});

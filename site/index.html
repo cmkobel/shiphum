@@ -85,7 +85,6 @@
       <li><i style="background: var(--n2)"></i>0 til 10 dB over: lige hørbart</li>
       <li><i style="background: var(--n1)"></i>Op til 10 dB under: kun kraftige skibe</li>
     </ul>
-    <p class="hint" id="progress" role="status"></p>
     <label class="check"><input id="show-traffic" type="checkbox" checked> Gennemsnitlig skibstrafik</label>
     <p class="hint scale">Få skibe <i style="background: var(--t1)"></i><i style="background: var(--t2)"></i><i style="background: var(--t3)"></i><i style="background: var(--t4)"></i> Mange</p>
     <label class="check"><input id="show-wind" type="checkbox" checked> Vind</label>
@@ -108,6 +107,24 @@
 </aside>
 
 <main id="map" aria-label="Kort over Danmark"></main>
+<div id="calc" hidden>
+  <span id="calc-text" role="status"></span> <span id="calc-left"></span>
+  <progress id="calc-bar" max="1" value="0" aria-label="Beregning af skibslyd"></progress>
+</div>
+<noscript><p id="noscript">Siden kræver JavaScript.</p></noscript>
+<script>
+  // Plain old JavaScript, so that it also runs in browsers that cannot start main.js.
+  function cannotStart() {
+    if (window.shiphumStarted) return;
+    var box = document.getElementById('calc');
+    box.removeAttribute('hidden');
+    box.className = 'bad';
+    document.getElementById('calc-text').textContent = 'Din browser kan ikke køre modellen. Prøv den nyeste udgave af Firefox, Chrome eller Safari, eller en nyere enhed.';
+    document.getElementById('status').textContent = '';
+  }
+  window.addEventListener('error', cannotStart);
+</script>
+<script nomodule>cannotStart();</script>
 
 <div id="timebar">
   <div><output id="when" for="t">–</output><span class="key">Skibslyd ved 63 Hz</span><span class="key"><i></i>Høregrænse</span></div>

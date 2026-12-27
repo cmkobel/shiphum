@@ -151,7 +151,7 @@ function segments({ weather, ground, soil = 'soft' }, hz) {
 export function transfer(path, heard, { only = null, grid = SPEED } = {}) {
   const [zs, zr] = heard ? [EAR_HEIGHT, SHIP_HEIGHT] : [SHIP_HEIGHT, EAR_HEIGHT];
   return BANDS.map(({ hz, air, ztop }, i) => (only && !only.includes(i) ? null
-    : smooth(solve(hz, segments(path, hz), zs, zr, RANGE * 1000, BIN * 1000, { ztop, ...grid })).map((x, b) => {
+    : smooth(solve(hz, segments(path, hz), zs, zr, RANGE * 1000, BIN * 1000, { ztop, floor: 6 - SHADOW, reach: (path.reach ?? RANGE) * 1000, ...grid })).map((x, b) => {
       const km = (b + 0.5) * BIN;
       return Math.max(x, hardSurface(km) - SHADOW) - 11 - air * km;
     })));

@@ -10,15 +10,18 @@
  * @param {number} zr Receiver height in metres.
  * @param {number} rmax Distance in metres.
  * @param {number} bin Width of the output bins in metres.
+ * @param {object} options Grid settings. `reach`: stop at this distance in metres. `floor`: levels this far from free field, in dB,
+ *   do not matter, so stop when no more than that is left. The last level is repeated in the bins that are not reached.
  * @returns {Float32Array} 10 log10 |p|^2 relative to free-field pressure at 1 m, energy-averaged per bin.
  */
-export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1, ztop = 450, beam = 30 } = {}) {
+export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1, ztop = 450, beam = 30, reach = rmax, floor = -Infinity } = {}) {
   const c0 = segments[0].c(0);
   const k0 = (2 * Math.PI * freq) / c0;
   const lam = c0 / freq;
   const dz = lam / ppw;
   const absorber = Math.min(40 * lam, 300);
-  const n = Math.ceil((ztop + absorber) / dz) + 1;
+  const mid = Math.ceil((ztop + absorber) / dz / 2);
+  const n = 2 * mid + 1;
   const steps = Math.ceil(rmax / (lam * stepLam));
   const dr = rmax / steps;
 
@@ -30,16 +33,17 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
   for (let j = 0; j < n; j++) pr[j] = g(j * dz - zs) + g(j * dz + zs);
 
   // One step: psi <- (1 + a S) (1 + b S)^-1 psi, with a = (1 + i k0 dr) / 4 and b = (1 - i k0 dr) / 4.
-  // Because (1 + a S) = a/b (1 + b S) + (1 - a/b), a single tridiagonal solve per step is enough.
+  // Because (1 + a S) = a/b (1 + b S) + (1 - a/b), a single tridiagonal solve per step is enough:
+  // psi <- a/b psi + (1 - a/b) (1 + b S)^-1 psi. The factor a/b only turns the phase of the whole field, which does not
+  // change the level. Leaving it out gives psi <- psi + t (1 + b S)^-1 psi, with t = b/a - 1.
   const x = k0 * dr;
   const [br, bi] = [0.25, -x / 4];
   const d2 = 1 + x * x;
-  const [qr, qi] = [(1 - x * x) / d2, (2 * x) / d2]; // a / b
-  const [tr, ti] = [1 - qr, -qi];
+  const [tr, ti] = [(1 - x * x) / d2 - 1, (-2 * x) / d2];
   const od = 1 / (k0 * dz) ** 2;
   const [lr, li] = [br * od, bi * od];
-  const wr = new Float64Array(n), wi = new Float64Array(n); // 1 / pivot
-  const er = new Float64Array(n), ei = new Float64Array(n); // upper factor
+  const wr = new Float64Array(n), wi = new Float64Array(n); // t / pivot
+  const er = new Float64Array(n), ei = new Float64Array(n); // coupling to the neighbour nearer the middle, over the pivot
 
   const index = new Float64Array(n); // squared refractive index
   let profile = null;
@@ -54,26 +58,28 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
       gr = (2 * im) / q;
       gi = (2 * re) / q;
     }
-    for (let j = 0; j < n; j++) {
-      const z = j * dz;
-      const m = index[j];
+    // Eliminate from both ends towards the middle. A processor can then work on two points at the same time.
+    const pivot = (j, ...done) => {
+      const z = j * dz, m = index[j];
       const sr = m - 1 - 2 * od + (j ? 0 : gr);
       const si = (z > ztop ? 0.5 * m * ((z - ztop) / absorber) ** 2 : 0) + (j ? 0 : gi);
-      let dR = 1 + br * sr - bi * si;
-      let dI = br * si + bi * sr;
-      if (j) {
-        dR -= lr * er[j - 1] - li * ei[j - 1];
-        dI -= lr * ei[j - 1] + li * er[j - 1];
+      let dR = 1 + br * sr - bi * si, dI = br * si + bi * sr;
+      for (const k of done) {
+        dR -= lr * er[k] - li * ei[k];
+        dI -= lr * ei[k] + li * er[k];
       }
-      const q = dR * dR + dI * dI;
-      wr[j] = dR / q;
-      wi[j] = -dI / q;
-      const up = j ? 1 : 2; // mirrored point below the surface
-      er[j] = up * (lr * wr[j] - li * wi[j]);
-      ei[j] = up * (lr * wi[j] + li * wr[j]);
-    }
+      const q = dR * dR + dI * dI, both = j ? 1 : 2; // twice at the surface, for the mirrored point below it
+      er[j] = (both * (lr * dR + li * dI)) / q;
+      ei[j] = (both * (li * dR - lr * dI)) / q;
+      wr[j] = (tr * dR + ti * dI) / q;
+      wi[j] = (ti * dR - tr * dI) / q;
+    };
+    pivot(0); pivot(n - 1);
+    for (let j = 1; j < mid; j++) { pivot(j, j - 1); pivot(n - 1 - j, n - j); }
+    pivot(mid, mid - 1, mid + 1);
   }
 
+  const strongest = () => { let e = 0; for (let j = 0; j < n; j++) e = Math.max(e, pr[j] * pr[j] + pi[j] * pi[j]); return e; };
   const yr = new Float64Array(n), yi = new Float64Array(n);
   const j0 = Math.min(Math.floor(zr / dz), n - 2);
   const f = zr / dz - j0;
@@ -81,28 +87,43 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
   const sum = new Float64Array(bins);
   const count = new Uint32Array(bins);
   let seg = 0;
+  // Stop when the strongest sound at any height is 10 dB below the lowest level that matters.
+  const enough = 10 ** (floor / 10 - 1) / rmax;
   factor(segments[0]);
   for (let m = 1; m <= steps; m++) {
     const r = m * dr;
+    if (r - dr > reach || (m % 50 === 0 && strongest() < enough)) break;
     if (r - dr >= segments[seg].to && seg < segments.length - 1) {
       while (r - dr >= segments[seg + 1].to && seg < segments.length - 2) seg++;
       factor(segments[++seg]);
     }
-    let ar = 0, ai = 0;
-    for (let j = 0; j < n; j++) {
-      const R = pr[j] - (lr * ar - li * ai);
-      const I = pi[j] - (lr * ai + li * ar);
-      ar = yr[j] = R * wr[j] - I * wi[j];
-      ai = yi[j] = R * wi[j] + I * wr[j];
+    let ar = 0, ai = 0, cr = 0, ci = 0;
+    for (let j = 0, k = n - 1; j < mid; j++, k--) {
+      const A = pr[j], B = pi[j], w = wr[j], v = wi[j], e = er[j], g = ei[j];
+      const a = A * w - B * v - (e * ar - g * ai);
+      yi[j] = ai = A * v + B * w - (e * ai + g * ar);
+      yr[j] = ar = a;
+      const C = pr[k], D = pi[k], W = wr[k], V = wi[k], E = er[k], G = ei[k];
+      const c = C * W - D * V - (E * cr - G * ci);
+      yi[k] = ci = C * V + D * W - (E * ci + G * cr);
+      yr[k] = cr = c;
     }
-    ar = 0; ai = 0;
-    for (let j = n - 1; j >= 0; j--) {
-      const R = yr[j] - (er[j] * ar - ei[j] * ai);
-      const I = yi[j] - (er[j] * ai + ei[j] * ar);
-      ar = R; ai = I;
-      const P = pr[j], Q = pi[j];
-      pr[j] = qr * P - qi * Q + tr * R - ti * I;
-      pi[j] = qr * Q + qi * P + tr * I + ti * R;
+    const sr = ar + cr, si = ai + ci;
+    ar = cr = pr[mid] * wr[mid] - pi[mid] * wi[mid] - (er[mid] * sr - ei[mid] * si);
+    ai = ci = pr[mid] * wi[mid] + pi[mid] * wr[mid] - (er[mid] * si + ei[mid] * sr);
+    pr[mid] += ar;
+    pi[mid] += ai;
+    for (let j = mid - 1, k = mid + 1; j >= 0; j--, k++) {
+      const e = er[j], g = ei[j], a = yr[j] - (e * ar - g * ai);
+      ai = yi[j] - (e * ai + g * ar);
+      ar = a;
+      pr[j] += ar;
+      pi[j] += ai;
+      const E = er[k], G = ei[k], c = yr[k] - (E * cr - G * ci);
+      ci = yi[k] - (E * ci + G * cr);
+      cr = c;
+      pr[k] += cr;
+      pi[k] += ci;
     }
     const u = pr[j0] * (1 - f) + pr[j0 + 1] * f;
     const v = pi[j0] * (1 - f) + pi[j0 + 1] * f;
@@ -110,7 +131,9 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
     sum[b] += (u * u + v * v) / r;
     count[b]++;
   }
-  return Float32Array.from(sum, (s, b) => 10 * Math.log10(Math.max(s / Math.max(count[b], 1), 1e-20)));
+  const level = new Float32Array(bins);
+  for (let b = 0; b < bins; b++) level[b] = count[b] ? 10 * Math.log10(Math.max(sum[b] / count[b], 1e-20)) : b ? level[b - 1] : -200;
+  return level;
 }
 
 /** Mean over one grid cell. Point values misjudge the lowest metres, where wind changes fastest. */

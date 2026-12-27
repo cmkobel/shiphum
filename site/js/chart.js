@@ -30,6 +30,7 @@ export function drawForecast(svg, points, { hearing, last, now, pending }) {
   if (pending) {
     const from = x(points.at(-1)?.hour ?? 0);
     add('rect', { class: 'pending', x: from, y: 0, width: w - THUMB - from, height: h });
+    if (w - THUMB - from > 80) add('text', { x: (from + w - THUMB) / 2, y: h - 10, 'text-anchor': 'middle' }, 'Beregner…');
   }
   if (points.length) add('path', { class: 'range', d: `${path([...line('high'), ...line('low').reverse()])}Z` });
   add('line', { class: 'hearing', x1: THUMB, x2: w - THUMB, y1: y(hearing), y2: y(hearing) });

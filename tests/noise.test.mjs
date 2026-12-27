@@ -136,3 +136,17 @@ test('hard ground on land carries sound further than soft ground', () => {
   assert.ok(at(hard, 20) > at(soft, 20) + 5);
   assert.deepEqual(over(true), soft); // soft is the start value
 });
+
+test('stopping early where nothing is left to hear does not change the levels', () => {
+  const whole = { ppw: 5, stepLam: 1.4, floor: -Infinity };
+  const shift = { ...path(-6), weather: [...path(-6).weather.slice(0, 3), ...path(8, 1).weather.slice(3)] }; // against the wind, then with it
+  for (const p of [path(-8), path(0), path(1), path(-3, -0.65, coast), shift]) {
+    const fast = N.transfer(p, true), all = N.transfer(p, true, { grid: whole });
+    N.BANDS.forEach((b, i) => fast[i].forEach((x, k) => near(x, all[i][k], 0.1)));
+  }
+});
+
+test('a limited reach gives the same levels up to that distance', () => {
+  const all = N.transfer(path(5), true, { only: [1] })[1], part = N.transfer({ ...path(5), reach: 32 }, true, { only: [1] })[1];
+  for (let km = 0; km < 24; km += 0.5) near(at(part, km), at(all, km), 0.05);
+});

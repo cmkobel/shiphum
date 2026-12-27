@@ -23,6 +23,19 @@ body {
 }
 #panel { grid-area: panel; position: relative; overflow-y: auto; border-right: 1px solid var(--line); padding: 20px; }
 #map { grid-area: map; min-width: 0; min-height: 0; }
+#calc, #noscript {
+  grid-area: map; z-index: 2; align-self: start; justify-self: center; margin: 12px; padding: 9px 16px 11px; max-width: min(400px, 100% - 150px);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px rgb(0 0 0 / .25); font-size: 14px;
+  animation: appear .2s .3s both; /* the delay keeps short calculations from flashing */
+}
+#calc[hidden] { display: none; }
+#calc-text { font-weight: 600; }
+#calc-left { color: var(--soft); font-variant-numeric: tabular-nums; }
+#calc-bar { display: block; width: 100%; min-width: 180px; height: 6px; margin-top: 7px; accent-color: var(--accent); }
+.bad#calc { border: 2px solid var(--n3); }
+.bad #calc-text { font-weight: 400; }
+.bad #calc-bar { display: none; }
+@keyframes appear { from { opacity: 0; } }
 #timebar {
   grid-area: time; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line);
   padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); font-variant-numeric: tabular-nums;
@@ -40,6 +53,7 @@ body {
 #forecast .hearing { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 4 3; }
 #forecast .now { stroke: var(--accent); stroke-width: 1.5; }
 #forecast .pending { fill: var(--tint); }
+#forecast text { fill: var(--soft); font-size: 12px; }
 #t { display: block; width: 100%; height: 28px; margin: 0; accent-color: var(--accent); }
 
 h1 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; color: var(--accent); }
@@ -50,7 +64,6 @@ p { margin: 0 0 8px; }
 section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 label[for="q"] { display: block; margin-bottom: 6px; font-weight: 600; }
 .hint { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
-#progress { min-height: 1.45em; } /* keep the space, so that nothing jumps */
 footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; }
 a { color: var(--accent); }
 
@@ -145,6 +158,7 @@ fieldset:disabled { opacity: .45; }
 
 @media (max-width: 760px) {
   body { grid-template: "map" minmax(0, 1fr) "time" auto "panel" 46dvh / minmax(0, 1fr); }
+  #calc, #noscript { margin-top: 78px; /* below the zoom buttons */ max-width: calc(100% - 24px); }
   #panel { border-right: 0; border-top: 1px solid var(--line); padding: 14px 16px 24px; }
   #timebar { gap: 12px; padding: 6px 16px; }
   #forecast { height: 44px; }

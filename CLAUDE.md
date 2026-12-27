@@ -42,6 +42,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - `heard` means a map around the listener: the solver starts there and the wind is reversed.
 - Times are UTC in data and Europe/Copenhagen on screen.
 - Map style icons share one namespace with ours. The style already has an icon called `arrow`, so prefix ours with `shiphum-`.
+- `#calc` on top of the map shows progress, and says so if the browser cannot run the model. The plain script in `index.html` covers browsers that cannot even start `main.js`, so keep it to old JavaScript.
 - After changing the map, look at it in a browser. Unit tests cannot see an arrow that points the wrong way.
 
 ## Decisions
@@ -52,6 +53,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - **Range of levels:** drawn from random moments, with ships independent of each other and loudness normally distributed in dB.
 - **Ground:** the visitor chooses soft (200 cgs rayls, farmland [gilbert1989]) or hard (4 × 10⁵, fitted at 80 Hz in [bolin2009]). Soft is the start value. The choice changes levels near the coast by up to about 35 dB in light wind, and no measurement settles it, so never present one of them as the answer.
 - **Solver:** a wide-angle Crank–Nicolson parabolic equation in the browser, with 5 grid points per wavelength and steps of 1.4 wavelengths. That is usually within 0.6 dB rms of a much finer grid. The sound speed must be averaged over each grid cell: point values near the ground gave errors of several dB.
+- **Speed:** old phones are 10 to 20 times slower than a new laptop, so every calculation counts. The equations are solved from the bottom and the top at the same time, a direction stops when the strongest sound left is 10 dB below the upwind limit, and the forecast only covers directions with ships. None of this changes the levels: 29 of 307,200 values in 640 random weather cases moved by more than 0.05 dB, at most 1.8 dB and all beyond 50 km. Compare with the old results in the same way after changing the solver.
 - **One frequency per band:** averaging over ±11 % in distance stands in for a band average and is much faster. It is within 1 to 1.6 dB rms of a six-frequency average, coasts included. The average must follow the local trend: a plain energy average gave 5 dB too much behind a coast.
 - **Upwind limit:** the solver leaves out turbulence and goes far too low upwind, so `noise.js` sets a floor (`SHADOW`). It dominates everything upwind and is the weakest assumption in the model.
 - **Source level:** Figure 29 in [genell2024] was read from the pixels of the chart. The conversion to sound power assumes 250 m and full water reflection. The report also mentions a 6 dB correction for one of its sensors, so the average could be up to 6 dB higher.

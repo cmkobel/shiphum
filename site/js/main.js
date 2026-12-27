@@ -3,7 +3,7 @@ import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from
 import { number } from './format.js';
 import { fromHash, pointPlace, search, toHash } from './places.js';
 import { BANDS, RANGE, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
-import { combine, decodeTraffic, drawMoments, nearby } from './traffic.js';
+import { combine, decodeTraffic, drawMoments, nearby, reaches } from './traffic.js';
 import { calculate } from './pool.js';
 import { noisePicture, trafficPicture } from './pictures.js';
 import { drawForecast, drawProfile } from './chart.js';
@@ -155,7 +155,9 @@ const mapRequest = () => (state.mode === 'heard' && areaRequest()) || shipReques
 const keyOf = ({ heard, centre, hour }) => `${heard} ${centre.lat} ${centre.lon} ${hour} ${state.soil}`;
 const finished = new Map(); // recent tables, so that moving the slider back is instant
 const tableOf = (request) => request && finished.get(keyOf(request));
-const running = {}; // key of the table each slot is working on
+const running = {}; // what each slot is working on: { key, done, total } with directions finished and in all
+let unable = false; // set when this browser cannot run the calculation
+let slow = false; // set when a table takes long: then the forecast goes before the hours next to the chosen one
 let timer = 0, direction = 1; // the way the slider was last moved
 
 function updateNoise() {
@@ -164,43 +166,80 @@ function updateNoise() {
   const requests = { map: mapRequest(), area: areaRequest() };
   if (requests.area && keyOf(requests.area) === keyOf(requests.map)) requests.area = null;
   const missing = Object.entries(requests).filter(([, request]) => request && !tableOf(request));
-  $('progress').textContent = missing.length ? 'Beregner…' : '';
   drawNoise(); render();
   // A table that is already on its way is left to finish.
-  const start = missing.filter(([, request]) => !Object.values(running).includes(keyOf(request)));
+  const start = missing.filter(([, request]) => !Object.values(running).some((run) => run.key === keyOf(request)));
   if (start.length) timer = setTimeout(() => start.forEach(([slot, request]) => compute(slot, request)), 120);
   if (!missing.length) lookAhead();
+  showProgress();
 }
 
 /** Calculate the hours next to the chosen one in advance, one table at a time, so that the slider responds at once. */
 function lookAhead() {
+  if (slow && state.place && !forecasts.has(forecast.key)) return; // called again when the forecast is ready
   for (const hour of [state.hour + direction, state.hour - direction]) {
     if (hour < 0 || hour >= state.wx.time.length) continue;
     for (const request of [mapRequest(), areaRequest()]) {
       if (!request || tableOf({ ...request, hour })) continue;
-      if (running.ahead !== keyOf({ ...request, hour })) compute('ahead', { ...request, hour });
+      if (running.ahead?.key !== keyOf({ ...request, hour })) compute('ahead', { ...request, hour });
       return;
     }
   }
 }
 
 async function compute(slot, request) {
-  const key = running[slot] = keyOf(request);
+  if (unable) return;
+  const key = keyOf(request), list = paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil });
+  const run = running[slot] = { key, done: 0, total: list.length }, begun = performance.now();
+  showProgress();
   try {
-    const rows = await calculate(slot, paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil }), request.heard);
+    const rows = await calculate(slot, list, request.heard, undefined, () => { run.done++; showProgress(); });
     finished.set(key, rows);
     delete running[slot];
+    if (slot !== 'ahead') slow = performance.now() - begun > 2500;
     if (finished.size > 80) finished.delete(finished.keys().next().value);
-    const ready = tableOf(mapRequest()) && (!state.place || tableOf(areaRequest()));
-    if (ready) $('progress').textContent = '';
     if (request.hour === state.hour) { drawNoise(); render(); }
-    if (ready) lookAhead();
+    showProgress();
+    if (isReady()) lookAhead();
   } catch (err) {
-    delete running[slot];
+    unable = true;
     console.error(err);
-    $('progress').textContent = 'Lyden kunne ikke beregnes i denne browser.';
+    renderForecast();
+    say('Din browser kan ikke beregne skibslyden. Kortet og vejret virker stadig. Prøv den nyeste udgave af Firefox, Chrome eller Safari.');
   }
 }
+const isReady = () => !!tableOf(mapRequest()) && (!state.place || !!tableOf(areaRequest()));
+
+// ---------- progress, shown on top of the map ----------
+
+let waiting = null; // { since, done, last }: when this wait began, directions finished since then, and when the last one was
+const STALLED = 60e3; // ms without any result
+
+/** A lasting message, for when the model cannot run. */
+function say(text) {
+  waiting = null;
+  $('calc').hidden = false;
+  $('calc').classList.add('bad');
+  $('calc-text').textContent = text;
+  $('calc-left').textContent = '';
+}
+
+function showProgress() {
+  if (unable) return;
+  if (isReady()) { waiting = null; $('calc').hidden = true; $('calc').classList.remove('bad'); return; }
+  const needed = [mapRequest(), areaRequest()].filter(Boolean).map(keyOf);
+  const runs = Object.values(running).filter((run) => needed.includes(run.key)), now = performance.now();
+  const done = runs.reduce((sum, run) => sum + run.done, 0), total = runs.reduce((sum, run) => sum + run.total, 0);
+  if (!waiting || done < waiting.done) waiting = { since: now, done, first: done, last: now };
+  if (done > waiting.done) { waiting.done = done; waiting.last = now; }
+  const part = total ? done / total : 0, left = ((now - waiting.since) / (done - waiting.first)) * (total - done) / 1000;
+  $('calc').hidden = false;
+  $('calc').classList.remove('bad');
+  $('calc-text').textContent = now - waiting.last < STALLED ? 'Beregner skibslyden…' : 'Beregningen er meget langsom. Din enhed er måske for gammel til modellen.';
+  $('calc-bar').value = part;
+  $('calc-left').textContent = now - waiting.since > 2000 && left > 4 && left < 3600 ? `ca. ${left < 60 ? `${Math.ceil(left / 5) * 5} sekunder` : `${Math.ceil(left / 60)} min.`} tilbage` : '';
+}
+setInterval(() => { if (waiting) showProgress(); }, 5000); // also when no results arrive
 
 let drawn = { look: '' };
 function drawNoise() {
@@ -253,7 +292,7 @@ let forecast = { key: '' };
 const forecasts = new Map(); // finished ones, so that switching back is instant
 async function updateForecast() {
   const { place, wx } = state;
-  if (!place || !wx) return;
+  if (!place || !wx || unable) return;
   const key = `${place.lat} ${place.lon} ${state.soil}`;
   if (forecast.key === key) { renderForecast(); return; }
   if (forecasts.has(key)) { forecast = forecasts.get(key); renderForecast(); return; }
@@ -261,26 +300,32 @@ async function updateForecast() {
   for (let h = 0; h < wx.time.length; h += every) hours.push(h);
   if (hours.at(-1) !== wx.time.length - 1) hours.push(wx.time.length - 1);
   const mine = forecast = { key, hours, tables: [], points: {} };
-  const rows = hours.map(() => []), left = hours.map(() => directions);
+  const far = reaches(trafficHere().cells, directions), used = far.flatMap((km, d) => (km ? [d] : [])); // only where ships are
+  const rows = hours.map(() => []), left = hours.map(() => used.length);
   renderForecast();
   try {
-    await calculate('forecast', hours.flatMap((h) => paths(wx, land, h, place, true, { directions, soil: state.soil })), true, [band], (index, row) => {
-      const i = Math.floor(index / directions);
-      rows[i][index % directions] = row;
+    const list = hours.flatMap((h) => {
+      const all = paths(wx, land, h, place, true, { directions, soil: state.soil });
+      return used.map((d) => ({ ...all[d], reach: far[d] }));
+    });
+    await calculate('forecast', list, true, [band], (index, row) => {
+      const i = Math.floor(index / used.length);
+      rows[i][used[index % used.length]] = row;
       if (--left[i] || forecast !== mine) return;
       mine.tables[i] = rows[i];
       renderForecast();
     });
     forecasts.set(key, mine);
     if (forecasts.size > 10) forecasts.delete(forecasts.keys().next().value);
+    if (isReady()) lookAhead();
   } catch (err) { console.error(err); }
 }
 
 function renderForecast() {
   const { place, wx, indoors } = state, svg = $('forecast'), { hearing } = BANDS[FORECAST.band];
   $('forecast-note').hidden = !!place;
-  const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place };
-  if (!place || !wx || !forecast.tables) { drawForecast(svg, [], view); return; }
+  const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place && !unable };
+  if (!place || !wx || unable || !forecast.tables) { drawForecast(svg, [], view); return; }
   const { cells, moments } = trafficHere(), points = (forecast.points[indoors] ??= []);
   while (forecast.tables[points.length]) // up to the first hour that is not ready
     points.push({ hour: forecast.hours[points.length], ...combine(forecast.tables[points.length], cells, moments, indoors).bands[0] });
@@ -491,3 +536,4 @@ render();
 renderForecast();
 start();
 if (document.activeElement === q && q.value && q.value !== state.place?.label) showHits();
+window.shiphumStarted = true; // see the script in index.html

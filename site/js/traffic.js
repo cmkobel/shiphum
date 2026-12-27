@@ -21,6 +21,20 @@ export function nearby(cells, place) {
   return cells.map((c) => ({ ...c, ...offset(place, c) })).filter((c) => c.km <= RANGE);
 }
 
+/**
+ * How far each direction must be calculated to cover all cells, in km. Zero if no cell needs it. The margin is for the
+ * smoothing over distance. The first direction always gets at least a little, so that a table is never empty.
+ */
+export function reaches(cells, directions) {
+  const far = new Array(directions).fill(0);
+  far[0] = 1;
+  for (const { km, bearing } of cells) {
+    const d = Math.floor((bearing / 360) * directions);
+    for (const i of [d % directions, (d + 1) % directions]) far[i] = Math.max(far[i], Math.min(km * 1.25 + 2, RANGE));
+  }
+  return far;
+}
+
 /** Small repeatable random generator, so that the same choices always give the same numbers. */
 function random(seed) {
   let a = seed;
