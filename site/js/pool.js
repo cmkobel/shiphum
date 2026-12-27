@@ -18,6 +18,7 @@ function start() {
     const task = current[slot];
     if (id === task?.id) {
       task.results[index] = result;
+      task.onResult?.(index, result);
       if (--task.left === 0) task.resolve(task.results);
     }
     next(worker);
@@ -29,11 +30,12 @@ function start() {
   next(worker);
 }
 
-/** Resolves to one result per path. A replaced calculation never resolves. `only` limits it to some bands. */
-export function calculate(slot, paths, heard, only) {
+/** Resolves to one result per path. A replaced calculation never resolves. `only` limits it to some bands.
+ * `onResult(index, result)` is called as each path is finished. */
+export function calculate(slot, paths, heard, only, onResult) {
   return new Promise((resolve, reject) => {
     const id = ++count;
-    current[slot] = { id, results: [], left: paths.length, resolve, reject, queue: paths.map((path, index) => ({ slot, id, index, path, heard, only })) };
+    current[slot] = { id, results: [], left: paths.length, onResult, resolve, reject, queue: paths.map((path, index) => ({ slot, id, index, path, heard, only })) };
     while (started < size) start();
     idle.splice(0).forEach(next);
   });

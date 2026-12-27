@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulating how low-frequency hum from ships carries in over land in Denmark.">
 <meta name="color-scheme" content="light dark">
-<title>shiphum</title>
+<title>shiphum: Ship Hum Simulator for Denmark</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f5f6e'/%3E%3Cg fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 21a8 8 0 0 0 0-10M16 25a15 15 0 0 0 0-18M22 29'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="data/postcodes.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +15,7 @@
 <aside id="panel" aria-label="Controls">
   <header>
     <h1>shiphum</h1>
-    <p>How hum from ships carries in over land in the forecast weather. A simulation, not yet tested with microphones.</p>
+    <p>Ship Hum Simulator for Denmark</p>
   </header>
 
   <section>
@@ -24,7 +25,7 @@
         role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
       <ul id="hits" role="listbox" aria-label="Matching places" hidden></ul>
     </div>
-    <p class="hint">Or click the map. Your choice is saved only in this browser.</p>
+    <p class="hint">Or click the map. The page address then holds your area, so you can share it as a link.</p>
   </section>
 
   <section id="here" aria-live="polite">
@@ -46,11 +47,12 @@
     <div id="readout" hidden>
       <h2 id="headline"></h2>
       <p id="layers"></p>
-      <table>
-        <caption class="sr">Temperature and wind by height</caption>
+      <svg id="weather" aria-hidden="true"></svg>
+      <div class="sr"><table>
+        <caption>Temperature and wind by height</caption>
         <thead><tr><th scope="col">Height</th><th scope="col">Air</th><th scope="col">Wind</th></tr></thead>
         <tbody id="profile"></tbody>
-      </table>
+      </table></div>
     </div>
   </section>
 
@@ -98,16 +100,18 @@
     <h2>Why the weather matters</h2>
     <p>Sound bends towards colder or slower-moving air. Downwind, or when warmer air lies on top of cold air, it bends back to the ground and carries far. Upwind it bends away and fades quickly.</p>
     <h2>What the model leaves out</h2>
-    <p>Hills, buildings and forest are ignored, and all land has the same ground. Ships under 90 m and ships at berth are not counted. Traffic is the average of 12 days in 2026, not where ships are right now. Wind in trees, waves and road traffic can cover the hum.</p>
+    <p>The model has not been tested with microphones yet. Hills, buildings and forest are ignored, and all land has the same ground. Ships under 90 m and ships at berth are not counted. Traffic is the average of 12 days in 2026, not where ships are right now. Wind in trees, waves and road traffic can cover the hum.</p>
     <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Sources and literature</a></p>
   </section>
+
+  <footer>By Carl Kobel, <a href="https://cmkobel.github.io">cmkobel.github.io</a></footer>
 </aside>
 
 <main id="map" aria-label="Map of Denmark"></main>
 
 <div id="timebar">
-  <div><output id="when" for="t">–</output><span id="forecast-label" hidden>Ship hum at 63 Hz</span></div>
-  <div id="axis"><svg id="forecast" role="img" hidden></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled></div>
+  <div><output id="when" for="t">–</output><span class="key">Ship hum at 63 Hz</span><span class="key"><i></i>Hearing limit</span></div>
+  <div id="axis"><p id="forecast-note" hidden>Choose your area to see the ship hum there.</p><svg id="forecast" role="img" aria-label="Forecast of ship hum at 63 Hz"></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled></div>
   <span id="end"></span>
 </div>
 <script type="module" src="js/main.js"></script>

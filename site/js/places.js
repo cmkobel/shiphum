@@ -20,6 +20,28 @@ export function search(list, query, limit = 8) {
   return [...starts, ...contains].slice(0, limit).map(toPlace);
 }
 
+/** The part of the address after '#': a postcode, or 'lat,lon' for any other point. */
+export function toHash(list, place) {
+  const p = list.find(([code]) => place.label.startsWith(`${code} `));
+  return p && p[2] === place.lat && p[3] === place.lon ? p[0] : `${place.lat},${place.lon}`;
+}
+
+/** The place a link points to, or null. */
+export function fromHash(list, hash) {
+  let text;
+  try { text = decodeURIComponent(hash.replace(/^#/, '')).trim(); } catch { return null; }
+  const p = list.find(([code]) => code === text);
+  if (p) return toPlace(p);
+  const [, lat, lon] = text.match(/^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/) ?? [];
+  return lat && Math.abs(lat) <= 85 && Math.abs(lon) <= 180 ? pointPlace(list, +lat, +lon) : null;
+}
+
+/** Any point on the map, named after the closest postcode. */
+export function pointPlace(list, lat, lon) {
+  const n = nearest(list, lat, lon);
+  return { label: n && n.km < 15 ? `Near ${n.label}` : `${lat.toFixed(2)}° N, ${lon.toFixed(2)}° E`, lat, lon };
+}
+
 /** Closest postcode to a clicked point, with its distance in km. */
 export function nearest(list, lat, lon) {
   const kx = 111.32 * Math.cos((lat * Math.PI) / 180);

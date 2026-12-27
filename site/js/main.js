@@ -1,11 +1,11 @@
 import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from './weather.js';
-import { nearest, search } from './places.js';
+import { fromHash, pointPlace, search, toHash } from './places.js';
 import { BANDS, RANGE, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
 import { combine, decodeTraffic, drawMoments, nearby } from './traffic.js';
 import { calculate } from './pool.js';
 import { noisePicture, trafficPicture } from './pictures.js';
-import { drawForecast } from './chart.js';
+import { drawForecast, drawProfile } from './chart.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACE_KEY = 'shiphum.place';
@@ -20,7 +20,7 @@ const FORECAST = { every: 3, directions: 24, band: 1 }; // hours, and 63 Hz only
 const PLACE_ZOOM = innerWidth < 760 ? 6.6 : 7.4; // keeps the test ship in view from Aarhus
 
 const state = {
-  wx: null, hour: 0, height: 0, wind: true, sea: false, place: readPlace(),
+  wx: null, hour: 0, height: 0, wind: true, sea: false, place: null,
   noise: true, traffic: true, mode: 'heard', indoors: false, soil: 'soft',
   ship: { lat: 56.08, lon: 11.13 }, // busy part of the main lane through Kattegat [dma-ais]
 };
@@ -46,7 +46,6 @@ map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.ScaleControl(), 'top-left');
-if (state.place) map.jumpTo({ center: [state.place.lon, state.place.lat], zoom: PLACE_ZOOM });
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const marker = new maplibregl.Marker({ color: '#d0502a' });
@@ -118,8 +117,7 @@ map.on('mousemove', 'wind', (e) => {
 map.on('mouseleave', 'wind', () => popup.remove());
 map.on('click', (e) => {
   const { lat, lng } = e.lngLat;
-  const n = postcodes.length ? nearest(postcodes, lat, lng) : null;
-  setPlace({ label: n && n.km < 15 ? `Near ${n.label}` : `${lat.toFixed(2)}° N, ${lng.toFixed(2)}° E`, lat: +lat.toFixed(3), lon: +lng.toFixed(3) });
+  setPlace(pointPlace(postcodes, +lat.toFixed(3), +lng.toFixed(3)));
 });
 
 // ---------- noise ----------
@@ -226,6 +224,7 @@ function trafficHere() {
   return near;
 }
 
+// tables: one per hour, filled in as they are finished. points: levels from them, outdoors and indoors.
 let forecast = { key: '' };
 const forecasts = new Map(); // finished ones, so that switching back is instant
 async function updateForecast() {
@@ -233,34 +232,39 @@ async function updateForecast() {
   if (!place || !wx) return;
   const key = `${place.lat} ${place.lon} ${state.soil}`;
   if (forecast.key === key) { renderForecast(); return; }
-  forecast = forecasts.get(key) ?? { key, hours: null };
-  renderForecast();
-  if (forecast.hours) return;
-  const hours = [];
-  for (let h = 0; h < wx.time.length; h += FORECAST.every) hours.push(h);
+  if (forecasts.has(key)) { forecast = forecasts.get(key); renderForecast(); return; }
+  const hours = [], { directions, every, band } = FORECAST;
+  for (let h = 0; h < wx.time.length; h += every) hours.push(h);
   if (hours.at(-1) !== wx.time.length - 1) hours.push(wx.time.length - 1);
+  const mine = forecast = { key, hours, tables: [], points: {} };
+  const rows = hours.map(() => []), left = hours.map(() => directions);
+  renderForecast();
   try {
-    const rows = await calculate('forecast', hours.flatMap((h) => paths(wx, land, h, place, true, { directions: FORECAST.directions, soil: state.soil })), true, [FORECAST.band]);
-    if (forecast.key !== key) return;
-    forecast = { key, hours, tables: hours.map((_, i) => rows.slice(i * FORECAST.directions, (i + 1) * FORECAST.directions)) };
-    forecasts.set(key, forecast);
+    await calculate('forecast', hours.flatMap((h) => paths(wx, land, h, place, true, { directions, soil: state.soil })), true, [band], (index, row) => {
+      const i = Math.floor(index / directions);
+      rows[i][index % directions] = row;
+      if (--left[i] || forecast !== mine) return;
+      mine.tables[i] = rows[i];
+      renderForecast();
+    });
+    forecasts.set(key, mine);
     if (forecasts.size > 10) forecasts.delete(forecasts.keys().next().value);
-    renderForecast();
   } catch (err) { console.error(err); }
 }
 
 function renderForecast() {
-  const ready = !!state.place && !!forecast.hours;
-  $('forecast').style.opacity = ready ? '' : 0.3;
-  if (state.place && !ready) return; // keep the old curve, faded, while calculating
-  $('forecast-label').hidden = !ready;
-  $('forecast').toggleAttribute('hidden', !ready); // SVG has no `hidden` property
-  if (!ready) return;
-  const { cells, moments } = trafficHere(), last = state.wx.time.length - 1;
-  const points = forecast.hours.map((hour, i) => ({ hour, ...combine(forecast.tables[i], cells, moments, state.indoors).bands[0] }));
-  drawForecast($('forecast'), points, BANDS[FORECAST.band].hearing, last, state.hour);
+  const { place, wx, indoors } = state, svg = $('forecast'), { hearing } = BANDS[FORECAST.band];
+  $('forecast-note').hidden = !!place;
+  const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place };
+  if (!place || !wx || !forecast.tables) { drawForecast(svg, [], view); return; }
+  const { cells, moments } = trafficHere(), points = (forecast.points[indoors] ??= []);
+  while (forecast.tables[points.length]) // up to the first hour that is not ready
+    points.push({ hour: forecast.hours[points.length], ...combine(forecast.tables[points.length], cells, moments, indoors).bands[0] });
+  const done = points.length === forecast.hours.length;
+  drawForecast(svg, points, { ...view, pending: !done });
+  if (!done) { svg.setAttribute('aria-label', 'Forecast of ship hum at 63 Hz, still being calculated.'); return; }
   const peak = points.reduce((a, b) => (b.middle > a.middle ? b : a));
-  $('forecast').setAttribute('aria-label', `Forecast of ship hum at 63 Hz in your area. Loudest around ${clock.format(state.wx.time[peak.hour] * 1000)}, typically ${Math.round(peak.middle)} dB. Hearing starts at about ${Math.round(peak.hearing)} dB.`);
+  svg.setAttribute('aria-label', `Forecast of ship hum at 63 Hz in your area. Loudest around ${clock.format(wx.time[peak.hour] * 1000)}, typically ${Math.round(peak.middle)} dB. Hearing starts at about ${Math.round(hearing)} dB.`);
 }
 new ResizeObserver(() => renderForecast()).observe($('t'));
 
@@ -302,6 +306,7 @@ function renderNoise() {
 
 function setPlace(place, fly = false) {
   state.place = place;
+  history.replaceState(null, '', `#${toHash(postcodes, place)}`);
   try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch { /* storage blocked: keep it for this visit */ }
   if (fly) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -322,6 +327,16 @@ function bringShip() {
   state.ship = { lat: busiest.lat, lon: busiest.lon };
   ship.setLngLat([busiest.lon, busiest.lat]);
 }
+
+/** Show the area in the address, or else the saved one. A shared link does not replace the visitor's saved area. */
+function openPlace() {
+  state.place = fromHash(postcodes, location.hash) ?? readPlace();
+  if (!state.place) return;
+  history.replaceState(null, '', `#${toHash(postcodes, state.place)}`);
+  map.jumpTo({ center: [state.place.lon, state.place.lat], zoom: PLACE_ZOOM });
+  bringShip();
+}
+addEventListener('hashchange', () => { openPlace(); render(); updateNoise(); updateForecast(); });
 
 const q = $('q'), hits = $('hits');
 let found = [], active = -1;
@@ -374,7 +389,6 @@ q.addEventListener('keydown', (e) => {
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const signed = (x) => x.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−');
-const ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V2M4 6l4-4 4 4"/></svg>';
 
 function render() {
   const { wx, place, hour } = state;
@@ -396,9 +410,10 @@ function render() {
   $('layers').textContent = inv.gain >= 0.5
     ? `Warmer air lies above: ${inv.gain.toFixed(1)} °C warmer at ${inv.z} m than near the ground.`
     : `No warm layer above. The air at ${top.z} m is ${Math.abs(top.value - p.temp[0].value).toFixed(1)} °C ${top.value <= p.temp[0].value ? 'colder' : 'warmer'} than near the ground.`;
+  drawProfile($('weather'), p.temp, p.wind.map((w) => ({ ...w, name: compass(w.from) })));
   $('profile').innerHTML = WIND_HEIGHTS.map((z, i) => {
     const w = p.wind[i], t = p.temp[i];
-    return `<tr><th scope="row">${i ? `${z} m` : 'Near ground'}</th><td>${signed(t.value)} °C</td><td>${ARROW.replace('<svg', `<svg style="transform:rotate(${((w.from + 180) % 360).toFixed(0)}deg)"`)}${w.speed.toFixed(0)} m/s<span class="dir">${compass(w.from)}</span></td></tr>`;
+    return `<tr><th scope="row">${i ? `${z} m` : 'Near ground'}</th><td>${signed(t.value)} °C</td><td>${w.speed.toFixed(0)} m/s from ${compass(w.from, true)}</td></tr>`;
   }).reverse().join('');
 }
 
@@ -439,7 +454,9 @@ async function start() {
 }
 $('retry').addEventListener('click', start);
 
+postcodes = await fetch('data/postcodes.json').then((r) => (r.ok ? r.json() : []), () => []);
+openPlace();
 render();
+renderForecast();
 start();
-postcodes = await fetch('data/postcodes.json').then((r) => r.json());
 if (document.activeElement === q && q.value && q.value !== state.place?.label) showHits();

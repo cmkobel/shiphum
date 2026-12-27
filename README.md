@@ -63,7 +63,7 @@ A push to `main` runs the tests and publishes `site/`.
 
 ## Privacy
 
-The chosen area is stored only in the browser. Weather is always fetched for the whole country, so the weather service does not see the area. The map provider can see which part of the map is being viewed.
+The chosen area is stored in the browser and in the page address after `#`, as a postcode (`#8000`) or as coordinates (`#56.154,10.203`). Browsers do not send that part to a server, but anyone who gets the link can see the area. Weather is always fetched for the whole country, so the weather service does not see the area. The map provider can see which part of the map is being viewed.
 
 ## Sources
 

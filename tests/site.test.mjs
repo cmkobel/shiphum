@@ -79,3 +79,15 @@ test('postcode search by number, name and Danish letters', () => {
 test('nearest postcode', () => {
   const p = P.nearest(postcodes, 57.72, 10.56); assert.equal(p.label, '9990 Skagen'); assert.ok(p.km < 1);
 });
+
+test('links hold a postcode, or coordinates for any other point', () => {
+  const aarhus = P.search(postcodes, '8000')[0];
+  assert.equal(P.toHash(postcodes, aarhus), '8000');
+  assert.deepEqual(P.fromHash(postcodes, '#8000'), aarhus);
+  const point = P.pointPlace(postcodes, 56.161, 10.21);
+  assert.match(point.label, /^Near 8\d{3} Aarhus C$/);
+  assert.equal(P.toHash(postcodes, point), '56.161,10.21');
+  assert.deepEqual(P.fromHash(postcodes, '#56.161,10.21'), point);
+  assert.deepEqual(P.fromHash(postcodes, '#56.161%2C10.21'), point);
+  for (const bad of ['', '#', '#0000', '#800', '#hello', '#56.1', '#99,10', '#56,999', '#%', '#<b>,1']) assert.equal(P.fromHash(postcodes, bad), null, bad);
+});

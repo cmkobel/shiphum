@@ -12,12 +12,12 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 - `site/` is exactly what gets published.
 - `site/js/weather.js`: weather request, grid, interpolation. No DOM access, so it can be tested in Node.
-- `site/js/places.js`: postcode search. No DOM access.
+- `site/js/places.js`: postcode search, and the area in links (`#8000` or `#56.154,10.203`). No DOM access.
 - `site/js/pe.js`: the solver, one direction and frequency at a time. No DOM access.
 - `site/js/noise.js`: ship loudness, hearing, weather along a path, levels. No DOM access. All acoustic constants are here.
 - `site/js/traffic.js`: adds up average traffic at one place. No DOM access.
 - `site/js/pool.js`, `site/js/noise-worker.js`: run the solver in background workers.
-- `site/js/pictures.js`, `site/js/chart.js`: noise and traffic pictures, forecast chart.
+- `site/js/pictures.js`, `site/js/chart.js`: noise and traffic pictures; forecast and weather charts.
 - `site/js/main.js`: map, sidebar, time slider.
 - `tools/traffic.py`, `tools/land.py`: make `site/data/traffic.json` and `land.json`. `tools/check_traffic.mjs` checks the traffic average against real positions.
 - `papers/`: the user's copies of papers. Ignored by git. They are copyrighted, so never commit or publish them.
