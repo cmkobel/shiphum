@@ -363,13 +363,15 @@ async function updateForecast() {
 function renderForecast() {
   const { place, wx, indoors } = state, svg = $('forecast'), { hearing } = BANDS[FORECAST.band];
   $('forecast-note').hidden = !!place;
-  const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place && !unable };
-  if (!place || !wx || unable || !forecast.tables) { drawForecast(svg, [], view); return; }
+  const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place && !!wx && !unable };
+  const busy = (yes) => { $('chart-busy').hidden = !yes; $('chart-name').hidden = yes; }; // takes the place of the name, so that nothing moves
+  if (!place || !wx || unable || !forecast.tables) { drawForecast(svg, [], view); busy(view.pending); return; }
   const { cells, moments } = trafficHere(), points = (forecast.points[indoors] ??= []);
   while (forecast.tables[points.length]) // up to the first hour that is not ready
     points.push({ hour: forecast.hours[points.length], ...combine(forecast.tables[points.length], cells, moments, indoors).bands[0] });
   const done = points.length === forecast.hours.length;
   drawForecast(svg, points, { ...view, pending: !done });
+  busy(!done);
   if (!done) { svg.setAttribute('aria-label', 'Prognose for skibslyd ved 63 Hz. Den er ved at blive beregnet.'); return; }
   const peak = points.reduce((a, b) => (b.middle > a.middle ? b : a));
   svg.setAttribute('aria-label', `Prognose for skibslyd ved 63 Hz i dit område. Kraftigst omkring ${clock.format(wx.time[peak.hour] * 1000)}, typisk ${dB(peak.middle)} dB. Høregrænsen er omkring ${dB(hearing)} dB.`);
