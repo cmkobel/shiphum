@@ -12,6 +12,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 - `site/` is exactly what gets published.
 - `site/js/weather.js`: weather request, grid, interpolation. No DOM access, so it can be tested in Node.
+- `site/js/format.js`: Danish number format (decimal comma, real minus sign). Use it for every number with decimals or a sign.
 - `site/js/places.js`: postcode search, and the area in links (`#8000` or `#56.154,10.203`). No DOM access.
 - `site/js/pe.js`: the solver, one direction and frequency at a time. No DOM access.
 - `site/js/noise.js`: ship loudness, hearing, weather along a path, levels. No DOM access. All acoustic constants are here.
@@ -33,6 +34,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 ## Conventions
 
+- **Language:** everything a visitor sees or a screen reader says is in Danish, including map names, `aria-label` and errors. Code, comments, commits and documents are in English.
 - SI units. Heights are metres above the surface.
 - Wind is stored as `u` (towards east) and `v` (towards north). `from` is the compass direction it blows from.
 - Bearings are compass degrees. In `noise.js` distances are in km, in `pe.js` in metres.
@@ -43,6 +45,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 ## Decisions
 
+- **Weather requests:** one request covers all of Denmark (88 points) and counts as many calls at Open-Meteo, so a few dozen page loads in an hour can use up the free limit for a network. The browser therefore keeps a forecast for 3 hours, and longer as a reserve. Browser tests must use made-up weather (`tests/fake-weather.mjs`), never the real service.
 - **Traffic forecast:** use average traffic per map cell, about 2 km, and let the weather forecast do the rest. Live ship positions are not needed.
 - **What counts as traffic:** ships of 90 m or more moving at 3 knots or more, one day a month. Ferries and cruise ships are kept apart from cargo ships in the file, and the site says which of them dominates. Ships at berth are left out, because their loudness is unknown.
 - **Range of levels:** drawn from random moments, with ships independent of each other and loudness normally distributed in dB.

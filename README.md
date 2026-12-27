@@ -2,7 +2,7 @@
 
 Simulating how low-frequency hum from ships carries in over land in Denmark, depending on the weather.
 
-**Site:** https://cmkobel.github.io/shiphum/
+**Site:** https://cmkobel.github.io/shiphum/ (in Danish)
 
 The question behind it: can the combined hum of many ships in a shipping lane be heard on land, even when a single ship cannot? The site is meant to make predictions that microphone recordings can later confirm or reject.
 

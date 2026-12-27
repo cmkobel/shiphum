@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as W from '../site/js/weather.js';
 import * as P from '../site/js/places.js';
+import { number } from '../site/js/format.js';
 import { fake } from './fake-weather.mjs';
 
 const postcodes = JSON.parse(readFileSync(new URL('../site/data/postcodes.json', import.meta.url)));
@@ -55,13 +56,20 @@ test('all of Denmark is inside the weather grid', () => {
   for (const p of postcodes) assert.ok(W.weights(W.GRID, p[2], p[3]), `${p[0]} ${p[1]} is outside`);
 });
 
-test('cached weather is reused within the hour and refreshed after it', async () => {
-  const box = {}; const store = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
-  let calls = 0; const t0 = 1798401600;
-  const fetcher = async () => ({ ok: true, json: async () => fake({ t0: t0 + 3600 * calls++ }) });
-  await W.loadWeather({ now: t0 * 1000 + 1, store, fetcher });
-  await W.loadWeather({ now: t0 * 1000 + 3599e3, store, fetcher }); assert.equal(calls, 1);
-  await W.loadWeather({ now: t0 * 1000 + 3600e3, store, fetcher }); assert.equal(calls, 2);
+test('weather is used again for 3 hours, and longer only if the service does not answer', async () => {
+  const t0 = 1798401600, at = (h) => (t0 + h * 3600) * 1000, kept = new Map();
+  let calls = 0, up = true;
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const fetcher = async () => { calls++; return { ok: up, status: up ? 200 : 429, json: async () => fake({ hours: 51, t0: t0 + (calls > 1 ? 3 * 3600 : 0), temp: (a, o, z, t) => t }) }; };
+  const load = (h) => W.loadWeather({ now: at(h), store, fetcher });
+  const first = await load(0); assert.equal(first.time.length, W.HOURS); assert.equal(first.time[0], t0);
+  const later = await load(2.99); assert.equal(calls, 1);
+  assert.equal(later.time.length, W.HOURS); assert.equal(later.time[0], t0 + 7200); assert.equal(later.temp[0][0], 2); assert.ok(!later.late); // same forecast, two hours in
+  up = false;
+  const reserve = await load(5); assert.equal(calls, 2); assert.ok(reserve.late); assert.equal(reserve.fetched, t0); assert.equal(reserve.temp[0][0], 5);
+  await assert.rejects(load(60), /429/); // nothing left of the old forecast
+  up = true;
+  const fresh = await load(3); assert.ok(!fresh.late); assert.equal(fresh.fetched, t0 + 3 * 3600);
 });
 
 test('weather requests never contain a visitor position', () => {
@@ -85,9 +93,14 @@ test('links hold a postcode, or coordinates for any other point', () => {
   assert.equal(P.toHash(postcodes, aarhus), '8000');
   assert.deepEqual(P.fromHash(postcodes, '#8000'), aarhus);
   const point = P.pointPlace(postcodes, 56.161, 10.21);
-  assert.match(point.label, /^Near 8\d{3} Aarhus C$/);
+  assert.match(point.label, /^Nær 8\d{3} Aarhus C$/);
   assert.equal(P.toHash(postcodes, point), '56.161,10.21');
   assert.deepEqual(P.fromHash(postcodes, '#56.161,10.21'), point);
   assert.deepEqual(P.fromHash(postcodes, '#56.161%2C10.21'), point);
   for (const bad of ['', '#', '#0000', '#800', '#hello', '#56.1', '#99,10', '#56,999', '#%', '#<b>,1']) assert.equal(P.fromHash(postcodes, bad), null, bad);
+});
+
+test('numbers and directions are written in Danish', () => {
+  assert.deepEqual([number(31.5, 1), number(-2.04, 1), number(-0.04, 1), number(-0.4), number(12)], ['31,5', '−2,0', '0,0', '0', '12']);
+  assert.deepEqual([W.compass(90), W.compass(225, true), W.compass(359)], ['Ø', 'sydvest', 'N']);
 });

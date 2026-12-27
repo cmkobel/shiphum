@@ -1,47 +1,47 @@
 <!doctype html>
-<html lang="en">
+<html lang="da">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Simulating how low-frequency hum from ships carries in over land in Denmark.">
+<meta name="description" content="Simulerer, hvordan lavfrekvent brummen fra skibe breder sig ind over land i Danmark.">
 <meta name="color-scheme" content="light dark">
-<title>shiphum: Ship Hum Simulator for Denmark</title>
+<title>shiphum: simulator for skibsbrummen i Danmark</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f5f6e'/%3E%3Cg fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 21a8 8 0 0 0 0-10M16 25a15 15 0 0 0 0-18M22 29'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preload" href="data/postcodes.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<aside id="panel" aria-label="Controls">
+<aside id="panel" aria-label="Indstillinger">
   <header>
     <h1>shiphum</h1>
-    <p>Ship Hum Simulator for Denmark</p>
+    <p>Simulator for skibsbrummen i Danmark</p>
   </header>
 
   <section>
-    <label for="q">Your area</label>
+    <label for="q">Dit område</label>
     <div class="search">
-      <input id="q" type="text" placeholder="Postcode or town" autocomplete="off" spellcheck="false"
+      <input id="q" type="text" placeholder="Postnummer eller by" autocomplete="off" spellcheck="false"
         role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
-      <ul id="hits" role="listbox" aria-label="Matching places" hidden></ul>
+      <ul id="hits" role="listbox" aria-label="Steder, der passer" hidden></ul>
     </div>
-    <p class="hint">Or click the map. The page address then holds your area, so you can share it as a link.</p>
+    <p class="hint">Eller klik på kortet. Sidens adresse indeholder derefter dit område, så du kan dele den som link.</p>
   </section>
 
   <section id="here" aria-live="polite">
-    <p id="status">Loading the weather…</p>
-    <button id="retry" type="button" hidden>Try again</button>
+    <p id="status">Henter vejret…</p>
+    <button id="retry" type="button" hidden>Prøv igen</button>
     <div id="noise" hidden>
       <h2 id="verdict"></h2>
       <p id="hum-text"></p>
       <p class="hint" id="soil-text"></p>
       <table id="bands">
-        <caption>Level of all ships together in your area, in dB</caption>
-        <thead><tr><th scope="col">Band</th><th scope="col">Typical</th><th scope="col">80 % of the time</th><th scope="col">Hearing</th></tr></thead>
+        <caption>Alle skibe tilsammen i dit område, i dB</caption>
+        <thead><tr><th scope="col">Tone</th><th scope="col">Typisk</th><th scope="col">80 % af tiden</th><th scope="col">Høregrænse</th></tr></thead>
         <tbody id="levels"></tbody>
       </table>
-      <p class="hint">“Hearing” is the average threshold in silence. People differ by about 6 dB.</p>
-      <h3>Test ship</h3>
+      <p class="hint">Høregrænsen er gennemsnittet i stille omgivelser. Den varierer med omkring 6 dB fra person til person.</p>
+      <h3>Testskib</h3>
       <p id="ship-text"></p>
     </div>
     <div id="readout" hidden>
@@ -49,69 +49,71 @@
       <p id="layers"></p>
       <svg id="weather" aria-hidden="true"></svg>
       <div class="sr"><table>
-        <caption>Temperature and wind by height</caption>
-        <thead><tr><th scope="col">Height</th><th scope="col">Air</th><th scope="col">Wind</th></tr></thead>
+        <caption>Temperatur og vind efter højde</caption>
+        <thead><tr><th scope="col">Højde</th><th scope="col">Luft</th><th scope="col">Vind</th></tr></thead>
         <tbody id="profile"></tbody>
       </table></div>
+      <p class="hint" id="weather-age" hidden></p>
     </div>
   </section>
 
   <section>
-    <h2>On the map</h2>
-    <label class="check"><input id="show-noise" type="checkbox" checked> Ship noise</label>
+    <h2>På kortet</h2>
+    <label class="check"><input id="show-noise" type="checkbox" checked> Skibslyd</label>
     <fieldset id="modes">
-      <legend>Noise map</legend>
-      <label><input type="radio" name="mode" value="heard" checked><span>Ships I'd hear</span></label>
-      <label><input type="radio" name="mode" value="ship"><span>Around the ship</span></label>
+      <legend>Lydkort</legend>
+      <label><input type="radio" name="mode" value="heard" checked><span>Skibe jeg hører</span></label>
+      <label><input type="radio" name="mode" value="ship"><span>Rundt om skibet</span></label>
     </fieldset>
     <fieldset id="where">
-      <legend>Listening place</legend>
-      <label><input type="radio" name="where" value="out" checked><span>Outdoors</span></label>
-      <label><input type="radio" name="where" value="in"><span>Indoors</span></label>
+      <legend>Lyttested</legend>
+      <label><input type="radio" name="where" value="out" checked><span>Udendørs</span></label>
+      <label><input type="radio" name="where" value="in"><span>Indendørs</span></label>
     </fieldset>
     <fieldset id="soil">
-      <legend>Ground on land</legend>
-      <label><input type="radio" name="soil" value="soft" checked><span>Soft ground</span></label>
-      <label><input type="radio" name="soil" value="hard"><span>Hard ground</span></label>
+      <legend>Jordbund på land</legend>
+      <label><input type="radio" name="soil" value="soft" checked><span>Blød jord</span></label>
+      <label><input type="radio" name="soil" value="hard"><span>Hård jord</span></label>
     </fieldset>
-    <p class="hint">Soft is farmland. Hard reflects nearly all sound. Which one fits low-pitched hum best is not known.</p>
+    <p class="hint">Blød er landbrugsjord. Hård kaster næsten al lyd tilbage. Det vides ikke, hvad der passer bedst til dyb brummen.</p>
     <p class="hint" id="mode-hint"></p>
-    <ul id="legend" aria-label="Colours: average ship compared with the hearing threshold">
-      <li><i style="background: var(--n4)"></i>Average ship over 20 dB above hearing</li>
-      <li><i style="background: var(--n3)"></i>10 to 20 dB above</li>
-      <li><i style="background: var(--n2)"></i>0 to 10 dB above: just audible</li>
-      <li><i style="background: var(--n1)"></i>Up to 10 dB below: only louder ships</li>
+    <p class="hint" id="legend-title">Et gennemsnitligt skib i forhold til høregrænsen:</p>
+    <ul id="legend" aria-labelledby="legend-title">
+      <li><i style="background: var(--n4)"></i>Mere end 20 dB over</li>
+      <li><i style="background: var(--n3)"></i>10 til 20 dB over</li>
+      <li><i style="background: var(--n2)"></i>0 til 10 dB over: lige hørbart</li>
+      <li><i style="background: var(--n1)"></i>Op til 10 dB under: kun kraftige skibe</li>
     </ul>
     <p class="hint" id="progress" role="status"></p>
-    <label class="check"><input id="show-traffic" type="checkbox" checked> Average ship traffic</label>
-    <p class="hint scale">Few ships <i style="background: var(--t1)"></i><i style="background: var(--t2)"></i><i style="background: var(--t3)"></i><i style="background: var(--t4)"></i> Many</p>
-    <label class="check"><input id="show-wind" type="checkbox" checked> Wind</label>
+    <label class="check"><input id="show-traffic" type="checkbox" checked> Gennemsnitlig skibstrafik</label>
+    <p class="hint scale">Få skibe <i style="background: var(--t1)"></i><i style="background: var(--t2)"></i><i style="background: var(--t3)"></i><i style="background: var(--t4)"></i> Mange</p>
+    <label class="check"><input id="show-wind" type="checkbox" checked> Vind</label>
     <fieldset id="heights">
-      <legend>Wind height</legend>
+      <legend>Vindhøjde</legend>
       <label><input type="radio" name="h" value="0" checked><span>10 m</span></label>
       <label><input type="radio" name="h" value="2"><span>100 m</span></label>
       <label><input type="radio" name="h" value="4"><span>250 m</span></label>
     </fieldset>
-    <p class="hint" id="wind-hint">Longer arrows mean stronger wind.<span class="mouse"> Point at one to read it.</span></p>
-    <label class="check"><input id="show-sea" type="checkbox"> Sea marks and traffic lanes</label>
+    <p class="hint" id="wind-hint">Længere pile betyder kraftigere vind.<span class="mouse"> Peg på en pil for at aflæse den.</span></p>
+    <label class="check"><input id="show-sea" type="checkbox"> Sømærker og sejlruter</label>
   </section>
 
   <section>
-    <h2>Why the weather matters</h2>
-    <p>Sound bends towards colder or slower-moving air. Downwind, or when warmer air lies on top of cold air, it bends back to the ground and carries far. Upwind it bends away and fades quickly.</p>
-    <h2>What the model leaves out</h2>
-    <p>The model has not been tested with microphones yet. Hills, buildings and forest are ignored, and all land has the same ground. Ships under 90 m and ships at berth are not counted. Traffic is the average of 12 days in 2026, not where ships are right now. Wind in trees, waves and road traffic can cover the hum.</p>
-    <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Sources and literature</a></p>
+    <h2>Derfor betyder vejret noget</h2>
+    <p>Lyd bøjer mod koldere luft og mod luft, der bevæger sig langsommere. I medvind, eller når der ligger varm luft oven på kold luft, bøjer lyden ned mod jorden igen og når langt. I modvind bøjer den væk og dør hurtigt ud.</p>
+    <h2>Det tager modellen ikke højde for</h2>
+    <p>Modellen er endnu ikke afprøvet med mikrofoner. Bakker, bygninger og skov er udeladt, og jordbunden er den samme overalt på land. Skibe under 90 m og skibe ved kaj er ikke talt med. Trafikken er gennemsnittet af 12 dage i 2026 og viser ikke, hvor skibene er lige nu. Vind i træerne, bølger og vejtrafik kan overdøve lyden.</p>
+    <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Kilder og litteratur</a> (på engelsk)</p>
   </section>
 
-  <footer>By Carl Kobel, <a href="https://cmkobel.github.io">cmkobel.github.io</a></footer>
+  <footer>Af Carl Kobel, <a href="https://cmkobel.github.io">cmkobel.github.io</a></footer>
 </aside>
 
-<main id="map" aria-label="Map of Denmark"></main>
+<main id="map" aria-label="Kort over Danmark"></main>
 
 <div id="timebar">
-  <div><output id="when" for="t">–</output><span class="key">Ship hum at 63 Hz</span><span class="key"><i></i>Hearing limit</span></div>
-  <div id="axis"><p id="forecast-note" hidden>Choose your area to see the ship hum there.</p><svg id="forecast" role="img" aria-label="Forecast of ship hum at 63 Hz"></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled></div>
+  <div><output id="when" for="t">–</output><span class="key">Skibslyd ved 63 Hz</span><span class="key"><i></i>Høregrænse</span></div>
+  <div id="axis"><p id="forecast-note" hidden>Vælg dit område for at se skibslyden der.</p><svg id="forecast" role="img" aria-label="Prognose for skibslyd ved 63 Hz"></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Tidspunkt i prognosen" disabled></div>
   <span id="end"></span>
 </div>
 <script type="module" src="js/main.js"></script>

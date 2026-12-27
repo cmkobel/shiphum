@@ -6,6 +6,7 @@ export const GRID = { lat0: 54.4, dlat: 0.5, nlat: 8, lon0: 7.8, dlon: 0.8, nlon
 export const TEMP_HEIGHTS = [2, 50, 100, 150, 250]; // metres
 export const WIND_HEIGHTS = [10, 50, 100, 150, 250]; // metres
 export const HOURS = 49; // now and the next 48 hours
+const REUSE = 3; // hours. DMI makes a new forecast about every 3 hours [dmi-harmonie]
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const CACHE_KEY = 'shiphum.weather.v1';
@@ -32,7 +33,7 @@ export function requestUrl(g = GRID) {
     cell_selection: 'nearest', // the default prefers land cells
     models: 'dmi_seamless',
     hourly: vars.join(','),
-    forecast_hours: HOURS,
+    forecast_hours: HOURS + REUSE - 1, // still 48 hours ahead when it is used again later
     wind_speed_unit: 'ms',
     timeformat: 'unixtime',
     timezone: 'UTC',
@@ -113,8 +114,8 @@ export function toWind(u, v) {
   return { u, v, speed: Math.hypot(u, v), from: (Math.atan2(-u, -v) / RAD + 360) % 360 };
 }
 
-const SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const LONG = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const SHORT = ['N', 'NØ', 'Ø', 'SØ', 'S', 'SV', 'V', 'NV'];
+const LONG = ['nord', 'nordøst', 'øst', 'sydøst', 'syd', 'sydvest', 'vest', 'nordvest'];
 export const compass = (deg, long = false) => (long ? LONG : SHORT)[Math.round(deg / 45) % 8];
 
 /** Warmest level above the 2 m temperature. `gain` above zero means an inversion. */
@@ -123,16 +124,32 @@ export function inversion(temp) {
   return { z: top.z, gain: top.value - temp[0].value };
 }
 
+/** The hours from `hour` (Unix time) on, at most HOURS of them. Null if too little is left. */
+function since(wx, hour) {
+  const i = wx.time.indexOf(hour), end = Math.min(i + HOURS, wx.time.length), np = wx.grid.nlat * wx.grid.nlon;
+  if (i < 0 || end - i < 2) return null;
+  const cut = (fields) => fields.map((a) => a.subarray(i * np, end * np));
+  return { ...wx, fetched: wx.time[0], time: wx.time.slice(i, end), temp: cut(wx.temp), u: cut(wx.u), v: cut(wx.v) };
+}
+
+/**
+ * Weather from now on. A forecast is kept in the browser and used again for REUSE hours. After that it is only used
+ * if the weather service does not answer; `late` is then true.
+ */
 export async function loadWeather({ now = Date.now(), store = globalThis.localStorage, fetcher = fetch } = {}) {
-  const hourStart = Math.floor(now / 3600e3) * 3600;
+  const hour = Math.floor(now / 3600e3) * 3600;
+  let kept = null;
+  try { kept = since(decode(JSON.parse(store.getItem(CACHE_KEY))), hour); } catch { /* nothing usable is stored */ }
+  if (kept && hour - kept.fetched < REUSE * 3600) return kept;
   try {
-    const cached = JSON.parse(store.getItem(CACHE_KEY));
-    if (cached?.[0].hourly.time[0] === hourStart) return decode(cached);
-  } catch { /* no usable cache */ }
-  const res = await fetcher(requestUrl());
-  if (!res.ok) throw new Error(`Weather service answered ${res.status}`);
-  const json = await res.json();
-  const wx = decode(json);
-  try { store.setItem(CACHE_KEY, JSON.stringify(json)); } catch { /* storage full or blocked */ }
-  return wx;
+    const res = await fetcher(requestUrl());
+    if (!res.ok) throw new Error(`Weather service answered ${res.status}`);
+    const json = await res.json(), wx = decode(json);
+    try { store.setItem(CACHE_KEY, JSON.stringify(json)); } catch { /* storage full or blocked */ }
+    return since(wx, hour) ?? since(wx, wx.time[0]); // the second if the visitor's clock is wrong
+  } catch (err) {
+    if (!kept) throw err;
+    console.warn(err);
+    return { ...kept, late: true };
+  }
 }

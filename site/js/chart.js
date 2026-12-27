@@ -1,5 +1,7 @@
 // Charts drawn as SVG: the forecast above the time slider, and the weather by height.
 
+import { number } from './format.js';
+
 const THUMB = 8; // half the slider's handle, so that both share one time axis
 
 /** Empty the drawing and return a function that adds shapes to it. */
@@ -40,11 +42,11 @@ export function drawProfile(svg, temp, wind) {
   const add = pen(svg), [W, H] = [290, 206], [top, bottom] = [36, 192];
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const y = (z) => bottom - (z / 250) * (bottom - top);
-  add('text', { class: 'title', x: 66, y: 13 }, 'Air, °C');
-  add('text', { class: 'title', x: 172, y: 13 }, 'Wind, m/s');
+  add('text', { class: 'title', x: 66, y: 13 }, 'Luft, °C');
+  add('text', { class: 'title', x: 172, y: 13 }, 'Vind, m/s');
   for (const z of [0, 50, 100, 150, 250]) {
     add('line', { class: z ? 'grid' : 'ground', x1: 52, x2: W, y1: y(z), y2: y(z) });
-    add('text', { class: 'soft', x: 45, y: y(z) + 4, 'text-anchor': 'end' }, z ? `${z} m` : 'Ground');
+    add('text', { class: 'soft', x: 45, y: y(z) + 4, 'text-anchor': 'end' }, z ? `${z} m` : 'Jorden');
   }
   const curve = (points, label) => {
     // Clear the grid line between a dot and its number, where it would look like a minus sign.
@@ -58,7 +60,7 @@ export function drawProfile(svg, temp, wind) {
   // At least 4 degrees wide, so that a small difference does not look like a large one.
   const values = temp.map((t) => t.value), mid = (Math.min(...values) + Math.max(...values)) / 2;
   const span = Math.max(4, Math.max(...values) - Math.min(...values));
-  curve(temp.map((t) => [96 + ((t.value - mid) / span) * 56, y(t.z)]), (i) => temp[i].value.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−'));
+  curve(temp.map((t) => [96 + ((t.value - mid) / span) * 56, y(t.z)]), (i) => number(temp[i].value, 1));
   const fastest = Math.max(10, ...wind.map((s) => s.speed));
   curve(wind.map((s) => [176 + (s.speed / fastest) * 46, y(s.z)]), (i) => wind[i].speed.toFixed(0));
   for (const s of wind) { // arrows point the way the wind blows

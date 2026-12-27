@@ -28,6 +28,7 @@ body {
   padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); font-variant-numeric: tabular-nums;
 }
 #when { display: block; width: 9.5em; font-weight: 600; white-space: nowrap; }
+#when::first-letter { text-transform: uppercase; }
 #end { flex: none; min-width: 3em; color: var(--soft); font-size: 13px; }
 #timebar .key { display: block; color: var(--soft); font-size: 13px; }
 .key i { display: inline-block; width: 18px; margin-right: 6px; border-top: 1.5px dashed var(--ink); vertical-align: 4px; }

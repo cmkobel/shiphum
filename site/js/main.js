@@ -1,5 +1,6 @@
 import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from './weather.js';
+import { number } from './format.js';
 import { fromHash, pointPlace, search, toHash } from './places.js';
 import { BANDS, RANGE, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
 import { combine, decodeTraffic, drawMoments, nearby } from './traffic.js';
@@ -39,8 +40,9 @@ function readPlace() {
 const styleUrl = () => `https://tiles.openfreemap.org/styles/${dark.matches ? 'fiord' : 'positron'}`;
 const map = new maplibregl.Map({
   container: 'map', style: styleUrl(), bounds: DENMARK, fitBoundsOptions: { padding: 20 },
+  locale: { 'Map.Title': 'Kort', 'Marker.Title': 'Dit område', 'NavigationControl.ZoomIn': 'Zoom ind', 'NavigationControl.ZoomOut': 'Zoom ud', 'AttributionControl.ToggleAttribution': 'Vis eller skjul kilder' },
   minZoom: 4, maxZoom: 15, dragRotate: false, pitchWithRotate: false, touchPitch: false,
-  attributionControl: { compact: false, customAttribution: 'Weather: DMI via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)' },
+  attributionControl: { compact: false, customAttribution: 'Vejr: DMI via <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)' },
 });
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
@@ -86,6 +88,8 @@ function drawWind() {
 
 map.on('style.load', () => { // also runs after a light/dark switch
   const labels = map.getStyle().layers.find((l) => l.type === 'symbol')?.id; // keep names on top
+  for (const { id, layout } of map.getStyle().layers) // the style shows English place names
+    if (JSON.stringify(layout?.['text-field'] ?? '').includes('name_en')) map.setLayoutProperty(id, 'text-field', ['coalesce', ['get', 'name:da'], ['get', 'name:latin'], ['get', 'name']]);
   map.addSource('sea', { type: 'raster', tiles: ['https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 8, maxzoom: 17, attribution: '© <a href="https://www.openseamap.org/">OpenSeaMap</a>' });
   map.addLayer({ id: 'sea', type: 'raster', source: 'sea', layout: { visibility: state.sea ? 'visible' : 'none' } }, labels);
   if (map.hasImage(WIND_ICON)) map.removeImage(WIND_ICON); // redraw in the new colours
@@ -112,7 +116,7 @@ dark.addEventListener('change', () => { drawn = { look: '' }; map.setStyle(style
 const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14 });
 map.on('mousemove', 'wind', (e) => {
   const f = e.features[0], { speed, from } = f.properties;
-  popup.setLngLat(f.geometry.coordinates).setText(`${speed.toFixed(0)} m/s from ${compass(from)}`).addTo(map);
+  popup.setLngLat(f.geometry.coordinates).setText(`${speed.toFixed(0)} m/s fra ${compass(from)}`).addTo(map);
 });
 map.on('mouseleave', 'wind', () => popup.remove());
 map.on('click', (e) => {
@@ -126,8 +130,8 @@ const shipElement = document.createElement('div');
 shipElement.className = 'ship';
 shipElement.tabIndex = 0;
 shipElement.setAttribute('role', 'button');
-shipElement.setAttribute('aria-label', 'Test ship. Drag it, or move it with the arrow keys.');
-shipElement.title = 'Test ship: drag it';
+shipElement.setAttribute('aria-label', 'Testskib. Træk i det, eller flyt det med piletasterne.');
+shipElement.title = 'Testskib: træk i det';
 shipElement.innerHTML = '<svg viewBox="0 0 34 34" aria-hidden="true"><circle class="hull" cx="17" cy="17" r="15.5"/><path d="M8 18h18l-3 6H11zM12 18v-5h7v5M15 13V9h3v4"/></svg>';
 const ship = new maplibregl.Marker({ element: shipElement, draggable: true }).setLngLat([state.ship.lon, state.ship.lat]).addTo(map);
 shipElement.addEventListener('click', (e) => e.stopPropagation()); // a click on the ship must not move the area
@@ -159,7 +163,7 @@ function updateNoise() {
   const requests = { map: mapRequest(), area: areaRequest() };
   if (requests.area && keyOf(requests.area) === keyOf(requests.map)) requests.area = null;
   const missing = Object.entries(requests).filter(([, request]) => request && !tableOf(request));
-  $('progress').textContent = missing.length ? 'Calculating…' : '';
+  $('progress').textContent = missing.length ? 'Beregner…' : '';
   drawNoise(); render();
   if (missing.length) timer = setTimeout(() => missing.forEach(([slot, request]) => compute(slot, request)), 120);
 }
@@ -174,7 +178,7 @@ async function compute(slot, request) {
     drawNoise(); render();
   } catch (err) {
     console.error(err);
-    $('progress').textContent = 'The noise could not be calculated in this browser.';
+    $('progress').textContent = 'Lyden kunne ikke beregnes i denne browser.';
   }
 }
 
@@ -262,44 +266,45 @@ function renderForecast() {
     points.push({ hour: forecast.hours[points.length], ...combine(forecast.tables[points.length], cells, moments, indoors).bands[0] });
   const done = points.length === forecast.hours.length;
   drawForecast(svg, points, { ...view, pending: !done });
-  if (!done) { svg.setAttribute('aria-label', 'Forecast of ship hum at 63 Hz, still being calculated.'); return; }
+  if (!done) { svg.setAttribute('aria-label', 'Prognose for skibslyd ved 63 Hz. Den er ved at blive beregnet.'); return; }
   const peak = points.reduce((a, b) => (b.middle > a.middle ? b : a));
-  svg.setAttribute('aria-label', `Forecast of ship hum at 63 Hz in your area. Loudest around ${clock.format(wx.time[peak.hour] * 1000)}, typically ${Math.round(peak.middle)} dB. Hearing starts at about ${Math.round(hearing)} dB.`);
+  svg.setAttribute('aria-label', `Prognose for skibslyd ved 63 Hz i dit område. Kraftigst omkring ${clock.format(wx.time[peak.hour] * 1000)}, typisk ${dB(peak.middle)} dB. Høregrænsen er omkring ${dB(hearing)} dB.`);
 }
 new ResizeObserver(() => renderForecast()).observe($('t'));
 
-const dB = (x) => (x < -20 ? 'under −20' : String(Math.round(x)).replace('-', '−'));
+const dB = (x) => (x < -20 ? 'under −20' : number(x));
+const range = (low, high) => (high < -20 ? dB(high) : `${dB(low)} til ${dB(high)}`);
 
 /** The answer for the chosen area, as text and numbers. */
 function renderNoise() {
   const { place, indoors } = state, rows = tableOf(areaRequest());
-  $('mode-hint').textContent = state.mode === 'ship' ? 'Orange shows where the test ship is heard. Drag the ship to move it.'
-    : place ? 'Orange shows where a ship would have to be for you to hear it. Drag the test ship to try a position.'
-      : 'Choose your area to see which ships you would hear. Until then the map shows the noise around the test ship.';
+  $('mode-hint').textContent = state.mode === 'ship' ? 'Orange viser, hvor testskibet kan høres. Træk i skibet for at flytte det.'
+    : place ? 'Orange viser, hvor et skib skal være, for at du kan høre det. Træk i testskibet for at prøve en position.'
+      : 'Vælg dit område for at se, hvilke skibe du ville kunne høre. Indtil da viser kortet lyden omkring testskibet.';
   if (!place) $('noise').hidden = true;
   $('noise').style.opacity = rows ? '' : 0.45; // keep the old answer in view while calculating
   if (!place || !rows) return;
   $('noise').hidden = false;
 
   const { cells, moments, ships } = trafficHere(), { bands, audible } = combine(rows, cells, moments, indoors);
-  const where = indoors ? 'indoors' : 'outdoors', middle = bands[1];
-  $('verdict').textContent = audible >= 0.9 ? `Ship hum is probably audible ${where}`
-    : audible >= 0.5 ? `Ship hum is probably audible ${where} most of the time`
-      : audible >= 0.1 ? `Ship hum may be audible ${where} now and then` : `Ship hum is probably too quiet to hear ${where}`;
-  $('hum-text').textContent = ships < 0.05 ? `Large ships are rarely within ${RANGE} km of your area.`
-    : `On average ${ships < 10 ? ships.toFixed(1) : Math.round(ships)} large ships are under way within ${RANGE} km. In this weather they are above the hearing threshold ${
-      audible < 0.01 ? 'less than 1' : audible > 0.99 ? 'more than 99' : Math.round(audible * 100)} % of the time. ${middle.passenger > middle.cargo + 3 ? 'Most of the sound comes from ferries and cruise ships.'
-      : middle.cargo > middle.passenger + 3 ? 'Most of the sound comes from cargo ships.' : 'Cargo ships and ferries contribute about equally.'}`;
-  $('soil-text').textContent = state.soil === 'soft' ? 'This assumes soft ground. With hard ground the hum can be much louder.' : 'This assumes hard ground, which gives close to the loudest result.';
-  $('levels').innerHTML = bands.map((b) => `<tr><th scope="row">${b.hz} Hz</th><td>${dB(b.middle)}</td><td>${dB(b.low)} to ${dB(b.high)}</td><td>${dB(b.hearing)}</td></tr>`).join('');
+  const where = indoors ? 'indendørs' : 'udendørs', middle = bands[1];
+  $('verdict').textContent = audible >= 0.9 ? `Skibene kan sandsynligvis høres ${where}`
+    : audible >= 0.5 ? `Skibene kan sandsynligvis høres ${where} det meste af tiden`
+      : audible >= 0.1 ? `Skibene kan måske høres ${where} nu og da` : `Skibene kan sandsynligvis ikke høres ${where}`;
+  $('hum-text').textContent = ships < 0.05 ? `Der er sjældent store skibe inden for ${RANGE} km af dit område.`
+    : `I gennemsnit sejler der ${number(ships, ships < 10 ? 1 : 0)} store skibe inden for ${RANGE} km. I dette vejr er de over høregrænsen ${
+      audible < 0.01 ? 'mindre end 1' : audible > 0.99 ? 'mere end 99' : Math.round(audible * 100)} % af tiden. ${middle.passenger > middle.cargo + 3 ? 'Det meste af lyden kommer fra færger og krydstogtskibe.'
+      : middle.cargo > middle.passenger + 3 ? 'Det meste af lyden kommer fra fragtskibe.' : 'Fragtskibe og færger bidrager omtrent lige meget.'}`;
+  $('soil-text').textContent = state.soil === 'soft' ? 'Beregnet for blød jord. Med hård jord kan lyden være meget kraftigere.' : 'Beregnet for hård jord, som giver tæt på den kraftigst mulige lyd.';
+  $('levels').innerHTML = bands.map((b) => `<tr><th scope="row">${number(b.hz, b.hz % 1 ? 1 : 0)} Hz</th><td>${dB(b.middle)}</td><td>${range(b.low, b.high)}</td><td>${dB(b.hearing)}</td></tr>`).join('');
 
-  const { km, bearing } = offset(place, state.ship), distance = `The test ship is ${km.toFixed(0)} km to the ${compass(bearing, true)}.`;
-  if (km > RANGE) { $('ship-text').textContent = `${distance} The model reaches ${RANGE} km. Drag the ship closer.`; return; }
+  const { km, bearing } = offset(place, state.ship), distance = `Testskibet ligger ${km.toFixed(0)} km mod ${compass(bearing, true)}.`;
+  if (km > RANGE) { $('ship-text').textContent = `${distance} Modellen rækker ${RANGE} km. Træk skibet tættere på.`; return; }
   const ship63 = levels(rows, km, bearing, indoors)[1];
   const wind = pathConditions(state.wx, land, state.hour, place, bearing, true).weather[0].along[2]; // at 100 m, ship to listener
-  $('ship-text').textContent = `${distance} ${wind > 1 ? 'The wind helps its sound towards you.' : wind < -1 ? 'The wind is against its sound.' : 'The wind blows across the path or is weak.'
-  } At 63 Hz an average ship there gives ${dB(ship63.level)} dB in your area. Measured ships range from ${dB(ship63.low)} to ${dB(ship63.high)} dB.${
-    isShadow(rows, 1, km, bearing) ? ' Rough estimate: turbulence decides how much gets through.' : ''}`;
+  $('ship-text').textContent = `${distance} ${wind > 1 ? 'Vinden hjælper lyden hen mod dig.' : wind < -1 ? 'Vinden er imod lyden.' : 'Vinden blæser på tværs eller er svag.'
+  } Ved 63 Hz giver et gennemsnitligt skib dér ${dB(ship63.level)} dB i dit område. ${ship63.high < -20 ? 'Selv det kraftigste målte skib giver under −20 dB.' : `De målte skibe spænder fra ${range(ship63.low, ship63.high)} dB.`}${
+    isShadow(rows, 1, km, bearing) ? ' Det er et groft skøn, for turbulens afgør, hvor meget der når frem.' : ''}`;
 }
 
 // ---------- place ----------
@@ -330,7 +335,8 @@ function bringShip() {
 
 /** Show the area in the address, or else the saved one. A shared link does not replace the visitor's saved area. */
 function openPlace() {
-  state.place = fromHash(postcodes, location.hash) ?? readPlace();
+  const saved = readPlace();
+  state.place = fromHash(postcodes, location.hash) ?? (saved && fromHash(postcodes, toHash(postcodes, saved)));
   if (!state.place) return;
   history.replaceState(null, '', `#${toHash(postcodes, state.place)}`);
   map.jumpTo({ center: [state.place.lon, state.place.lat], zoom: PLACE_ZOOM });
@@ -353,7 +359,7 @@ function showHits() {
   }));
   if (open && !found.length) {
     const li = document.createElement('li');
-    li.className = 'none'; li.textContent = 'No Danish postcode or town matches';
+    li.className = 'none'; li.textContent = 'Intet dansk postnummer eller bynavn passer';
     hits.append(li);
   }
   hits.hidden = !open;
@@ -387,8 +393,7 @@ q.addEventListener('keydown', (e) => {
 
 // ---------- readout ----------
 
-const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const signed = (x) => x.toFixed(1).replace(/^-0\.0$/, '0.0').replace('-', '−');
+const clock = new Intl.DateTimeFormat('da-DK', { timeZone: 'Europe/Copenhagen', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function render() {
   const { wx, place, hour } = state;
@@ -402,18 +407,20 @@ function render() {
   $('readout').hidden = !p;
   $('status').hidden = !!p;
   if (!p) {
-    $('status').textContent = place ? 'That point is outside the weather map. Pick somewhere in or near Denmark.' : 'Choose your area to see the weather there.';
+    $('status').textContent = place ? 'Punktet ligger uden for vejrkortet. Vælg et sted i eller nær Danmark.' : 'Vælg dit område for at se vejret der.';
     return;
   }
   const ground = p.wind[0], inv = inversion(p.temp), top = p.temp.at(-1);
-  $('headline').textContent = ground.speed < 0.5 ? 'Calm near the ground' : `Wind from the ${compass(ground.from, true)}, ${ground.speed.toFixed(0)} m/s`;
+  $('headline').textContent = ground.speed < 0.5 ? 'Næsten vindstille ved jorden' : `Vind fra ${compass(ground.from, true)}, ${ground.speed.toFixed(0)} m/s`;
   $('layers').textContent = inv.gain >= 0.5
-    ? `Warmer air lies above: ${inv.gain.toFixed(1)} °C warmer at ${inv.z} m than near the ground.`
-    : `No warm layer above. The air at ${top.z} m is ${Math.abs(top.value - p.temp[0].value).toFixed(1)} °C ${top.value <= p.temp[0].value ? 'colder' : 'warmer'} than near the ground.`;
+    ? `Der ligger varmere luft ovenover. I ${inv.z} m højde er den ${number(inv.gain, 1)} °C varmere end ved jorden.`
+    : `Der er intet varmt lag ovenover. I ${top.z} m højde er luften ${number(Math.abs(top.value - p.temp[0].value), 1)} °C ${top.value <= p.temp[0].value ? 'koldere' : 'varmere'} end ved jorden.`;
+  $('weather-age').hidden = !wx.late;
+  if (wx.late) $('weather-age').textContent = `Vejrtjenesten svarer ikke lige nu. Her vises prognosen, der blev hentet ${clock.format(wx.fetched * 1000).replace(',', ' kl.')}.`;
   drawProfile($('weather'), p.temp, p.wind.map((w) => ({ ...w, name: compass(w.from) })));
   $('profile').innerHTML = WIND_HEIGHTS.map((z, i) => {
     const w = p.wind[i], t = p.temp[i];
-    return `<tr><th scope="row">${i ? `${z} m` : 'Near ground'}</th><td>${signed(t.value)} °C</td><td>${w.speed.toFixed(0)} m/s from ${compass(w.from, true)}</td></tr>`;
+    return `<tr><th scope="row">${i ? `${z} m` : 'Ved jorden'}</th><td>${number(t.value, 1)} °C</td><td>${w.speed.toFixed(0)} m/s fra ${compass(w.from, true)}</td></tr>`;
   }).reverse().join('');
 }
 
@@ -433,7 +440,7 @@ $('show-sea').addEventListener('change', (e) => {
 });
 
 async function start() {
-  $('retry').hidden = true; $('status').hidden = false; $('status').textContent = 'Loading the weather…';
+  $('retry').hidden = true; $('status').hidden = false; $('status').textContent = 'Henter vejret…';
   try {
     const file = (name) => fetch(`data/${name}.json`).then((res) => { if (!res.ok) throw new Error(`${name}: ${res.status}`); return res.json(); });
     const [wx, coastline, traffic] = await Promise.all([loadWeather(), land ?? file('land'), shipTraffic ?? file('traffic')]);
@@ -444,11 +451,11 @@ async function start() {
     const last = state.wx.time.length - 1;
     state.hour = Math.min(state.hour, last);
     Object.assign($('t'), { max: last, value: state.hour, disabled: false });
-    $('end').textContent = `+${last} h`;
+    $('end').textContent = `+${last} t`;
     render(); drawWind(); drawTraffic(); updateNoise(); updateForecast();
   } catch (err) {
     console.error(err);
-    $('status').textContent = 'The weather could not be loaded. Check your connection and try again.';
+    $('status').textContent = 'Vejret kunne ikke hentes. Tjek din forbindelse, eller prøv igen om lidt.';
     $('retry').hidden = false;
   }
 }

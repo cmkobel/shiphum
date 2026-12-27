@@ -1,6 +1,8 @@
 // Danish postcodes, bundled with the site so a search never leaves the browser.
 // Data: [geonames] in REFERENCES.md. Each entry is [postcode, name, lat, lon].
 
+import { number } from './format.js';
+
 const fold = (s) => s.toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'oe').replaceAll('å', 'aa').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export const toPlace = ([code, name, lat, lon]) => ({ label: `${code} ${name}`, lat, lon });
@@ -39,7 +41,7 @@ export function fromHash(list, hash) {
 /** Any point on the map, named after the closest postcode. */
 export function pointPlace(list, lat, lon) {
   const n = nearest(list, lat, lon);
-  return { label: n && n.km < 15 ? `Near ${n.label}` : `${lat.toFixed(2)}° N, ${lon.toFixed(2)}° E`, lat, lon };
+  return { label: n && n.km < 15 ? `Nær ${n.label}` : `${number(lat, 2)}° N, ${number(lon, 2)}° Ø`, lat, lon };
 }
 
 /** Closest postcode to a clicked point, with its distance in km. */
