@@ -2,7 +2,7 @@ import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
 import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from './weather.js';
 import { number } from './format.js';
 import { fromHash, pointPlace, search, toHash } from './places.js';
-import { BANDS, RANGE, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
+import { BANDS, RANGE, covers, destination, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
 import { combine, decodeTraffic, drawMoments, nearby, reaches } from './traffic.js';
 import { calculate } from './pool.js';
 import { noisePicture, trafficPicture } from './pictures.js';
@@ -155,7 +155,7 @@ const mapRequest = () => (state.mode === 'heard' && areaRequest()) || shipReques
 const keyOf = ({ heard, centre, hour }) => `${heard} ${centre.lat} ${centre.lon} ${hour} ${state.soil}`;
 const finished = new Map(); // recent tables, so that moving the slider back is instant
 const tableOf = (request) => request && finished.get(keyOf(request));
-const running = {}; // what each slot is working on: { key, done, total } with directions finished and in all
+const running = {}; // what each slot is working on: { key, rows, done, total, begun }, with directions finished and in all
 let unable = false; // set when this browser cannot run the calculation
 let slow = false; // set when a table takes long: then the forecast goes before the hours next to the chosen one
 let timer = 0, direction = 1; // the way the slider was last moved
@@ -189,14 +189,24 @@ function lookAhead() {
 
 async function compute(slot, request) {
   if (unable) return;
-  const key = keyOf(request), list = paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil });
-  const run = running[slot] = { key, done: 0, total: list.length }, begun = performance.now();
+  const key = keyOf(request), all = paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil });
+  // Directions with ships go first, because the answer for the area needs only those. Then the ones with most tailwind,
+  // where the sound carries far, so that the pattern shows early.
+  const far = request.heard ? reaches(trafficHere().cells, all.length) : [];
+  const tailwind = all.map(({ weather }) => weather.reduce((sum, w) => sum + w.along[2], 0));
+  const order = [...all.keys()].sort((a, b) => !!far[b] - !!far[a] || tailwind[b] - tailwind[a]);
+  const rows = new Array(all.length), run = running[slot] = { key, rows, done: 0, total: all.length, begun: performance.now() };
   showProgress();
   try {
-    const rows = await calculate(slot, list, request.heard, undefined, () => { run.done++; showProgress(); });
+    await calculate(slot, order.map((d) => all[d]), request.heard, undefined, (index, row) => {
+      rows[order[index]] = row;
+      run.done++;
+      showProgress();
+      showPart();
+    });
     finished.set(key, rows);
     delete running[slot];
-    if (slot !== 'ahead') slow = performance.now() - begun > 2500;
+    if (slot !== 'ahead') slow = performance.now() - run.begun > 2500;
     if (finished.size > 80) finished.delete(finished.keys().next().value);
     if (request.hour === state.hour) { drawNoise(); render(); }
     showProgress();
@@ -207,6 +217,16 @@ async function compute(slot, request) {
     renderForecast();
     say('Din browser kan ikke beregne skibslyden. Kortet og vejret virker stadig. Prøv den nyeste udgave af Firefox, Chrome eller Safari.');
   }
+}
+
+/** The directions finished so far, if the calculation has taken a while. A quick one goes straight to the full picture. */
+const partOf = (request) => request && Object.values(running).find((run) => run.key === keyOf(request) && performance.now() - run.begun > 700);
+let nextPart = 0;
+function showPart() {
+  const begun = performance.now();
+  if (begun < nextPart || !(partOf(mapRequest()) || partOf(areaRequest()))) return;
+  drawNoise(); renderNoise();
+  nextPart = performance.now() + Math.max(300, 5 * (performance.now() - begun)); // leave time for the visitor on slow devices
 }
 const isReady = () => !!tableOf(mapRequest()) && (!state.place || !!tableOf(areaRequest()));
 
@@ -244,12 +264,17 @@ setInterval(() => { if (waiting) showProgress(); }, 5000); // also when no resul
 let drawn = { look: '' };
 function drawNoise() {
   if (!map.getLayer('wind')) return; // the map style is still loading
-  const request = mapRequest(), rows = tableOf(request);
-  const look = `${keyOf(request)} ${state.indoors} ${dark.matches}`;
+  const request = mapRequest(), part = tableOf(request) ? null : partOf(request), rows = tableOf(request) ?? part?.rows;
+  const look = `${keyOf(request)} ${state.indoors} ${dark.matches} ${part ? part.done : 'all'}`;
   if (state.noise && rows && drawn.look !== look) {
     // Colour by how far the average ship is above or below the hearing threshold.
-    const picture = noisePicture(request.centre, CLASSES.map(([, name]) => css(name)),
-      (km, bearing) => { const m = margin(rows, km, bearing, state.indoors); return CLASSES.findIndex(([from]) => m >= from); });
+    // Directions that are not calculated yet get a light shade. Unfinished pictures are coarser, to keep old phones responsive.
+    const colours = [...CLASSES.map(([, name]) => css(name)), `${css('--accent')}38`];
+    const picture = noisePicture(request.centre, colours, (km, bearing) => {
+      if (part && !covers(rows, bearing)) return CLASSES.length;
+      const m = margin(rows, km, bearing, state.indoors);
+      return CLASSES.findIndex(([from]) => m >= from);
+    }, part ? 320 : 640);
     showPicture('noise', picture, map.getLayer('traffic') ? 'traffic' : 'coast');
     drawn = { look };
   }
@@ -301,7 +326,7 @@ async function updateForecast() {
   if (hours.at(-1) !== wx.time.length - 1) hours.push(wx.time.length - 1);
   const mine = forecast = { key, hours, tables: [], points: {} };
   const far = reaches(trafficHere().cells, directions), used = far.flatMap((km, d) => (km ? [d] : [])); // only where ships are
-  const rows = hours.map(() => []), left = hours.map(() => used.length);
+  const rows = hours.map(() => new Array(directions)), left = hours.map(() => used.length); // the length gives the angle between directions
   renderForecast();
   try {
     const list = hours.flatMap((h) => {
@@ -340,9 +365,15 @@ new ResizeObserver(() => renderForecast()).observe($('t'));
 const dB = (x) => (x < -20 ? 'under −20' : number(x));
 const range = (low, high) => (high < -20 ? dB(high) : `${dB(low)} til ${dB(high)}`);
 
+/** A table that is still being filled, if it has all directions with ships in them and the test ship. */
+function enough(rows) {
+  if (!rows || !covers(rows, offset(state.place, state.ship).bearing)) return null;
+  return reaches(trafficHere().cells, rows.length).every((km, d) => !km || rows[d]) ? rows : null;
+}
+
 /** The answer for the chosen area, as text and numbers. */
 function renderNoise() {
-  const { place, indoors } = state, rows = tableOf(areaRequest());
+  const { place, indoors } = state, rows = tableOf(areaRequest()) ?? enough(partOf(areaRequest())?.rows);
   $('mode-hint').textContent = state.mode === 'ship' ? 'Orange viser, hvor testskibet kan høres. Træk i skibet for at flytte det.'
     : place ? 'Orange viser, hvor et skib skal være, for at du kan høre det. Træk i testskibet for at prøve en position.'
       : 'Vælg dit område for at se, hvilke skibe du ville kunne høre. Indtil da viser kortet lyden omkring testskibet.';

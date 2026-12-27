@@ -150,3 +150,9 @@ test('a limited reach gives the same levels up to that distance', () => {
   const all = N.transfer(path(5), true, { only: [1] })[1], part = N.transfer({ ...path(5), reach: 32 }, true, { only: [1] })[1];
   for (let km = 0; km < 24; km += 0.5) near(at(part, km), at(all, km), 0.05);
 });
+
+test('a bearing is covered when the directions on both sides are calculated', () => {
+  const rows = new Array(8);
+  rows[7] = rows[0] = [];
+  assert.deepEqual([315, 350, 359.9, 0, 10, 300].map((b) => N.covers(rows, b)), [true, true, true, false, false, false]);
+});

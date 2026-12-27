@@ -163,6 +163,12 @@ export function paths(wx, land, hour, centre, heard, { directions = DIRECTIONS, 
 }
 
 /** Level minus sound power at a distance and bearing from the centre of a finished table. */
+/** Whether the two directions around a bearing are in a table that is still being filled. */
+export function covers(table, bearing) {
+  const d = Math.floor((bearing / 360) * table.length);
+  return !!table[d % table.length] && !!table[(d + 1) % table.length];
+}
+
 export function lookup(table, band, km, bearing) {
   const a = (bearing / 360) * table.length, a0 = Math.floor(a), fa = a - a0;
   const r = clamp(km / BIN - 0.5, 0, BINS - 1), r0 = Math.min(Math.floor(r), BINS - 2), fr = r - r0;

@@ -42,6 +42,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - `heard` means a map around the listener: the solver starts there and the wind is reversed.
 - Times are UTC in data and Europe/Copenhagen on screen.
 - Map style icons share one namespace with ours. The style already has an icon called `arrow`, so prefix ours with `shiphum-`.
+- The directions of a table are independent, so the map fills in direction by direction when a table takes more than 0.7 s. Directions with ships are calculated first, and the answer appears when those are done. After that the order is by tailwind. A table with directions left out must still have its full length, because `lookup` gets the angles from it.
 - `#calc` on top of the map shows progress, and says so if the browser cannot run the model. The plain script in `index.html` covers browsers that cannot even start `main.js`, so keep it to old JavaScript.
 - After changing the map, look at it in a browser. Unit tests cannot see an arrow that points the wrong way.
 
