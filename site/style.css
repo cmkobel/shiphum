@@ -27,7 +27,7 @@ body {
   grid-area: time; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line);
   padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); font-variant-numeric: tabular-nums;
 }
-#when { display: block; width: 9.5em; font-weight: 600; white-space: nowrap; }
+#when { display: block; width: 9.8em; font-weight: 600; white-space: nowrap; }
 #when::first-letter { text-transform: uppercase; }
 #end { flex: none; min-width: 3em; color: var(--soft); font-size: 13px; }
 #timebar .key { display: block; color: var(--soft); font-size: 13px; }
@@ -121,7 +121,6 @@ fieldset:disabled { opacity: .45; }
   body { grid-template: "map" minmax(0, 1fr) "time" auto "panel" 46dvh / minmax(0, 1fr); }
   #panel { border-right: 0; border-top: 1px solid var(--line); padding: 14px 16px 24px; }
   #timebar { gap: 12px; padding: 6px 16px; }
-  #when { width: auto; min-width: 9.2em; }
   #forecast { height: 44px; }
   header p { font-size: 14px; }
   section { margin-top: 14px; padding-top: 14px; }

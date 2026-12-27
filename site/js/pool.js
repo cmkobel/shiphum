@@ -1,7 +1,7 @@
 // Spreads the directions of a calculation over background workers.
 // Each slot holds one calculation; a new one replaces the old. Earlier slots go first.
 
-const SLOTS = ['map', 'area', 'forecast'];
+const SLOTS = ['map', 'area', 'ahead', 'forecast'];
 const size = Math.min(Math.max((navigator.hardwareConcurrency || 4) - 1, 1), 12);
 const idle = [], current = {};
 let started = 0, count = 0;

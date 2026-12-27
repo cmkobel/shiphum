@@ -155,7 +155,8 @@ const mapRequest = () => (state.mode === 'heard' && areaRequest()) || shipReques
 const keyOf = ({ heard, centre, hour }) => `${heard} ${centre.lat} ${centre.lon} ${hour} ${state.soil}`;
 const finished = new Map(); // recent tables, so that moving the slider back is instant
 const tableOf = (request) => request && finished.get(keyOf(request));
-let timer = 0;
+const running = {}; // key of the table each slot is working on
+let timer = 0, direction = 1; // the way the slider was last moved
 
 function updateNoise() {
   if (!state.wx) return;
@@ -165,18 +166,37 @@ function updateNoise() {
   const missing = Object.entries(requests).filter(([, request]) => request && !tableOf(request));
   $('progress').textContent = missing.length ? 'Beregner…' : '';
   drawNoise(); render();
-  if (missing.length) timer = setTimeout(() => missing.forEach(([slot, request]) => compute(slot, request)), 120);
+  // A table that is already on its way is left to finish.
+  const start = missing.filter(([, request]) => !Object.values(running).includes(keyOf(request)));
+  if (start.length) timer = setTimeout(() => start.forEach(([slot, request]) => compute(slot, request)), 120);
+  if (!missing.length) lookAhead();
+}
+
+/** Calculate the hours next to the chosen one in advance, one table at a time, so that the slider responds at once. */
+function lookAhead() {
+  for (const hour of [state.hour + direction, state.hour - direction]) {
+    if (hour < 0 || hour >= state.wx.time.length) continue;
+    for (const request of [mapRequest(), areaRequest()]) {
+      if (!request || tableOf({ ...request, hour })) continue;
+      if (running.ahead !== keyOf({ ...request, hour })) compute('ahead', { ...request, hour });
+      return;
+    }
+  }
 }
 
 async function compute(slot, request) {
-  const key = keyOf(request);
+  const key = running[slot] = keyOf(request);
   try {
     const rows = await calculate(slot, paths(state.wx, land, request.hour, request.centre, request.heard, { soil: state.soil }), request.heard);
     finished.set(key, rows);
+    delete running[slot];
     if (finished.size > 80) finished.delete(finished.keys().next().value);
-    if (tableOf(mapRequest()) && (!state.place || tableOf(areaRequest()))) $('progress').textContent = '';
-    drawNoise(); render();
+    const ready = tableOf(mapRequest()) && (!state.place || tableOf(areaRequest()));
+    if (ready) $('progress').textContent = '';
+    if (request.hour === state.hour) { drawNoise(); render(); }
+    if (ready) lookAhead();
   } catch (err) {
+    delete running[slot];
     console.error(err);
     $('progress').textContent = 'Lyden kunne ikke beregnes i denne browser.';
   }
@@ -426,7 +446,7 @@ function render() {
 
 // ---------- controls ----------
 
-$('t').addEventListener('input', (e) => { state.hour = +e.target.value; $('t').setAttribute('aria-valuetext', clock.format(state.wx.time[state.hour] * 1000)); render(); drawWind(); updateNoise(); renderForecast(); });
+$('t').addEventListener('input', (e) => { direction = +e.target.value < state.hour ? -1 : 1; state.hour = +e.target.value; $('t').setAttribute('aria-valuetext', clock.format(state.wx.time[state.hour] * 1000)); render(); drawWind(); updateNoise(); renderForecast(); });
 $('show-noise').addEventListener('change', (e) => { state.noise = e.target.checked; $('modes').disabled = !state.noise; drawNoise(); });
 $('show-traffic').addEventListener('change', (e) => { state.traffic = e.target.checked; drawTraffic(); });
 $('modes').addEventListener('change', (e) => { state.mode = e.target.value; updateNoise(); });
