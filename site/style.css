@@ -164,7 +164,9 @@ fieldset:disabled { opacity: .45; }
 
 @media (max-width: 760px) {
   body { grid-template: "map" minmax(0, 1fr) "time" auto "panel" 46dvh / minmax(0, 1fr); }
-  #calc, #noscript { margin-top: 78px; /* below the zoom buttons */ max-width: calc(100% - 24px); }
+  #calc { margin: 6px 54px 0 90px; padding: 6px 12px 8px; max-width: 280px; font-size: 13px; line-height: 1.3; } /* between the scale and the zoom buttons */
+  #calc-bar { height: 5px; min-width: 130px; margin-top: 5px; }
+  .bad#calc, #noscript { margin: 78px 12px 0; max-width: none; padding: 9px 16px 11px; font-size: 14px; } /* a long text: below the buttons */
   #panel { border-right: 0; border-top: 1px solid var(--line); padding: 14px 16px 24px; }
   #timebar { gap: 12px; padding: 6px 16px; }
   #forecast { height: 44px; }

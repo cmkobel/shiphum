@@ -47,7 +47,7 @@ const map = new maplibregl.Map({
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-map.addControl(new maplibregl.ScaleControl(), 'top-left');
+map.addControl(new maplibregl.ScaleControl({ maxWidth: innerWidth < 760 ? 70 : 100 }), 'top-left');
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const marker = new maplibregl.Marker({ color: '#d0502a' });
@@ -271,7 +271,7 @@ function showProgress() {
   $('calc').classList.remove('bad');
   $('calc-text').textContent = now - waiting.last < STALLED ? 'Beregner skibslyden…' : 'Beregningen er meget langsom. Din enhed er måske for gammel til modellen.';
   $('calc-bar').value = part;
-  $('calc-left').textContent = now - waiting.since > 2000 && left > 4 && left < 3600 ? `ca. ${left < 60 ? `${Math.ceil(left / 5) * 5} sekunder` : `${Math.ceil(left / 60)} min.`} tilbage` : '';
+  $('calc-left').textContent = now - waiting.since > 2000 && left > 4 && left < 3600 ? `ca. ${left < 60 ? `${Math.ceil(left / 5) * 5} sek.` : `${Math.ceil(left / 60)} min.`}` : '';
 }
 setInterval(() => { if (waiting) showProgress(); }, 5000); // also when no results arrive
 
