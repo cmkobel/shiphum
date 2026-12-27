@@ -2,22 +2,24 @@
   color-scheme: light;
   --panel: #fbfcfb; --field: #ffffff; --ink: #14262c; --soft: #55676d; --line: #d5dddc;
   --accent: #0f5f6e; --on-accent: #ffffff; --tint: #e3eeee;
+  --n1: #f0a277; --n2: #dd6f36; --n3: #b2481a; --n4: #74290a; /* noise, quiet to loud */
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --panel: #12191b; --field: #1b2427; --ink: #e8eeee; --soft: #9fb0b3; --line: #2d3a3d;
     --accent: #6cc3d0; --on-accent: #0c1517; --tint: #1f3236;
+    --n1: #8f4322; --n2: #c2602f; --n3: #ea9161; --n4: #ffd0b0;
   }
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   display: grid; grid-template: "panel map" minmax(0, 1fr) "time time" auto / 330px minmax(0, 1fr);
-  height: 100dvh; background: var(--panel); color: var(--ink);
+  height: 100dvh; overflow: hidden; background: var(--panel); color: var(--ink);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-#panel { grid-area: panel; overflow-y: auto; border-right: 1px solid var(--line); padding: 20px; }
+#panel { grid-area: panel; position: relative; overflow-y: auto; border-right: 1px solid var(--line); padding: 20px; }
 #map { grid-area: map; min-width: 0; min-height: 0; }
 #timebar {
   grid-area: time; display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line);
@@ -29,7 +31,7 @@ body {
 
 h1 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; color: var(--accent); }
 h2 { margin: 0 0 6px; font-size: 15px; line-height: 1.35; }
-#headline { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+#verdict { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
 p { margin: 0 0 8px; }
 header p { margin: 4px 0 0; color: var(--soft); }
 section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
@@ -46,16 +48,29 @@ a { color: var(--accent); }
 #hits li.none { color: var(--soft); cursor: default; background: none; }
 
 button { height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+#noise:not([hidden]) + #readout { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+#legend { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; }
+#legend li { display: flex; align-items: center; gap: 9px; padding: 2px 0; }
+#legend i { flex: none; width: 22px; height: 14px; border-radius: 3px; }
+#modes, #where { margin-bottom: 8px; }
+.ship { width: 34px; height: 34px; cursor: grab; }
+.ship:active { cursor: grabbing; }
+.ship svg { display: block; width: 100%; height: 100%; }
+.ship .hull { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.ship path:last-child { fill: none; stroke: var(--on-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 table { width: 100%; margin-top: 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
 thead th { border: 0; color: var(--soft); font-size: 13px; }
 th:first-child { text-align: left; }
+#bands caption { padding-bottom: 2px; color: var(--soft); font-size: 13px; text-align: left; }
+#bands th, #bands td { white-space: nowrap; }
 td svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 td .dir { display: inline-block; width: 1.9em; margin-left: 6px; color: var(--soft); text-align: left; }
 
 .check { display: flex; align-items: center; gap: 9px; min-height: 34px; cursor: pointer; }
 .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
-fieldset { display: flex; margin: 4px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+fieldset { position: relative; display: flex; margin: 4px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 fieldset legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 fieldset label { flex: 1; cursor: pointer; }
 fieldset input { position: absolute; opacity: 0; }

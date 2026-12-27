@@ -14,7 +14,7 @@
 <aside id="panel" aria-label="Controls">
   <header>
     <h1>shiphum</h1>
-    <p>How hum from ships carries in over land. This early version shows only the weather. The noise model comes next.</p>
+    <p>How hum from one ship carries in over land in the forecast weather. Real ship traffic comes next.</p>
   </header>
 
   <section>
@@ -30,6 +30,16 @@
   <section id="here" aria-live="polite">
     <p id="status">Loading the weather…</p>
     <button id="retry" type="button" hidden>Try again</button>
+    <div id="noise" hidden>
+      <h2 id="verdict"></h2>
+      <p id="ship-text"></p>
+      <table id="bands">
+        <caption>Predicted level in your area, in dB</caption>
+        <thead><tr><th scope="col">Band</th><th scope="col">Average ship</th><th scope="col">All ships</th><th scope="col">Hearing</th></tr></thead>
+        <tbody id="levels"></tbody>
+      </table>
+      <p class="hint" id="caveat"></p>
+    </div>
     <div id="readout" hidden>
       <h2 id="headline"></h2>
       <p id="layers"></p>
@@ -43,6 +53,25 @@
 
   <section>
     <h2>On the map</h2>
+    <label class="check"><input id="show-noise" type="checkbox" checked> Ship noise</label>
+    <fieldset id="modes">
+      <legend>Noise map</legend>
+      <label><input type="radio" name="mode" value="heard" checked><span>Ships I'd hear</span></label>
+      <label><input type="radio" name="mode" value="ship"><span>Around the ship</span></label>
+    </fieldset>
+    <fieldset id="where">
+      <legend>Listening place</legend>
+      <label><input type="radio" name="where" value="out" checked><span>Outdoors</span></label>
+      <label><input type="radio" name="where" value="in"><span>Indoors</span></label>
+    </fieldset>
+    <p class="hint" id="mode-hint"></p>
+    <ul id="legend" aria-label="Colours: average ship compared with the hearing threshold">
+      <li><i style="background: var(--n4)"></i>Over 20 dB above hearing</li>
+      <li><i style="background: var(--n3)"></i>10 to 20 dB above</li>
+      <li><i style="background: var(--n2)"></i>0 to 10 dB above: just audible</li>
+      <li><i style="background: var(--n1)"></i>Up to 10 dB below: only louder ships</li>
+    </ul>
+    <p class="hint" id="progress" role="status"></p>
     <label class="check"><input id="show-wind" type="checkbox" checked> Wind</label>
     <fieldset id="heights">
       <legend>Wind height</legend>
@@ -57,6 +86,8 @@
   <section>
     <h2>Why the weather matters</h2>
     <p>Sound bends towards colder or slower-moving air. Downwind, or when warmer air lies on top of cold air, it bends back to the ground and carries far. Upwind it bends away and fades quickly.</p>
+    <h2>What the model leaves out</h2>
+    <p>Hills, buildings and forest are ignored, and land reflects sound as well as water does, so levels inland are probably too high. Wind in trees, waves and road traffic can cover the hum. Ships differ far more than the weather forecast does.</p>
     <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Sources and literature</a></p>
   </section>
 </aside>
