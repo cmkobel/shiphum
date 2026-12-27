@@ -19,7 +19,7 @@ Cite these by key in code comments and documents, for example `[salomons2001]`.
 
 | Key | Reference | Use here | Read |
 |---|---|---|---|
-| salomons2001 | Salomons, E. M. (2001). *Computational Atmospheric Acoustics*. Springer. https://doi.org/10.1007/978-94-010-0660-6 | Textbook on the method in `site/js/pe.js`. | no |
+| salomons2001 | Salomons, E. M. (2001). *Computational Atmospheric Acoustics*. Springer. https://doi.org/10.1007/978-94-010-0660-6 | Textbook on the method in `site/js/pe.js` (Appendix G). Appendix J covers turbulence in the same method, which could replace the fixed upwind limit. | no |
 | gilbert1989 | Gilbert, K. E., & White, M. J. (1989). Application of the parabolic equation to sound propagation in a refracting atmosphere. *J. Acoust. Soc. Am.*, 85(2), 630–637. https://doi.org/10.1121/1.397587 | Method in `site/js/pe.js`. Figure 3 is a test case for the solver, read by eye. Impedance of farmland from a flow resistivity of 200 cgs rayls (formula by Delany and Bazley). | partly |
 | west1992 | West, M., Gilbert, K., & Sack, R. A. (1992). A tutorial on the parabolic equation (PE) model used for long range sound propagation in the atmosphere. *Applied Acoustics*, 37(1), 31–49. https://doi.org/10.1016/0003-682X(92)90009-H | Same method: Crank–Nicolson steps, wide-angle form, impedance ground, absorbing top layer. | partly |
 | mcbride1992 | McBride, W. E., Bass, H. E., Raspet, R., & Gilbert, K. E. (1992). Scattering of sound by atmospheric turbulence: Predictions in a refractive shadow zone. *J. Acoust. Soc. Am.*, 91, 1336–1340. https://doi.org/10.1121/1.402462 | Upwind limit: Figure 7, measured levels at 230 m, 250 Hz and 2 m height, about 25 dB below a hard surface without refraction. Used far outside that range. | yes |
@@ -34,7 +34,8 @@ Cite these by key in code comments and documents, for example `[salomons2001]`.
 | moller2004 | Møller, H., & Pedersen, C. S. (2004). Hearing at low and infrasonic frequencies. *Noise & Health*, 6(23), 37–57. [PDF](https://vbn.aau.dk/ws/portalfiles/portal/89856984/Moeller_and_Pedersen_2004.pdf) | People differ by about 5 dB (one standard deviation). A few hear low frequencies about 20 dB better than average. | partly |
 | suzuki2024 | Suzuki, Y., Takeshima, H., & Kurakata, K. (2024). Revision of ISO 226 “Normal Equal-Loudness-Level Contours” from 2003 to 2023 edition: The background and results. *Acoust. Sci. & Tech.*, 45(1), 1–8. https://doi.org/10.1250/ast.e23.66 | The 2003 and 2023 editions differ by at most 0.6 dB. | partly |
 | watanabe1990 | Watanabe, T., & Møller, H. (1990). Hearing thresholds and equal loudness contours in free field at frequencies below 1 kHz. *J. Low Freq. Noise Vib.*, 9(4), 135–148. https://doi.org/10.1177/026309239000900402 | Hearing threshold, Table I: 60.3, 38.4 and 24.7 dB at 31.5, 63 and 125 Hz. Standard deviation between 12 people: 6 to 7 dB. | partly |
-| kurakata2008 | Kurakata, K., & Mizunami, T. (2008). The statistical distribution of normal hearing thresholds for low-frequency tones. *J. Low Freq. Noise Vib. Act. Control*, 27(2), 97–104. https://doi.org/10.1260/026309208785844149 | How much people differ from the average threshold. | no |
+| kurakata2005 | Kurakata, K., Mizunami, T., Matsushita, K., & Ashihara, K. (2005). Statistical distribution of normal hearing thresholds under free-field listening conditions. *Acoust. Sci. & Tech.*, 26(5), 440–446. https://doi.org/10.1250/ast.26.440 | How much people differ, Table 3: a standard deviation of 7.4, 5.3 and 4.2 dB at 31.5, 63 and 125 Hz (47, 118 and 179 young people with normal hearing). | partly |
+| kurakata2008 | Kurakata, K., & Mizunami, T. (2008). The statistical distribution of normal hearing thresholds for low-frequency tones. *J. Low Freq. Noise Vib. Act. Control*, 27(2), 97–104. https://doi.org/10.1260/026309208785844149 | How much people differ at 50 Hz and below, Table II: a standard deviation of 6.3 dB at 31.5 Hz (12 people) and 6.2 dB at 50 Hz (147 people), normally distributed. At 50 Hz, 5 in 100 people hear 10 dB below the average threshold. | yes |
 
 ## Measurements to test the model against
 
@@ -64,7 +65,6 @@ None of these is a recording of ship hum on land across several kilometres of se
 
 ## Wanted
 
-Papers only, in order of need.
+Papers to ask the user for, in order of need. None right now.
 
-1. Measurements of low-frequency sound over sea at 5 km or more, to test the model against. Tanioku, Y., Konishi, K., & Maekawa, Z. (1996). Long time continuous measurement of long range noise propagation over sea. *Inter-Noise 96*, Liverpool. https://doi.org/10.25144/19909 (the publisher's page was dead on 2026-12-27).
-2. **kurakata2008**: how much people differ in hearing low frequencies.
+Not needed: Tanioku, Konishi and Maekawa (1996), *Inter-Noise 96*. It is an early report on the 14-month measurements over 5 km of sea that konishi2000 describes in full.

@@ -10,7 +10,8 @@ import { GRID, TEMP_HEIGHTS, WIND_HEIGHTS, profileAt } from './weather.js';
  * quiet, loud: the quietest and loudest of the 288 passages in the same figure, relative to the mean.
  * spread: standard deviation between ships in dB. A normal distribution with this spread and the mean above has about
  *   the same quietest and loudest ship out of 288.
- * hearing: average hearing threshold in dB, Table I [watanabe1990]. People differ by about 6 dB (one standard deviation).
+ * hearing: average hearing threshold in dB, Table I [watanabe1990]. People differ by 7.4, 5.3 and 4.2 dB (one standard
+ *   deviation), Table 3 [kurakata2005]. Only shown as text, not used in the levels.
  * house, air: insulation of a Danish house in dB and air absorption in dB per km at 10 °C and 80 % humidity [bek995].
  * ztop: height of the calculation in metres. In light wind, low-pitched sound travels high up: 450 m gave errors of 4 dB at 31.5 Hz.
  */
