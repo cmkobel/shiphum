@@ -16,6 +16,7 @@
   <header>
     <h1>shiphum</h1>
     <p>Simulator for skibsbrummen i Danmark</p>
+    <button type="button" id="about-open" class="quiet" aria-haspopup="dialog">Sådan virker modellen</button>
   </header>
 
   <section>
@@ -99,11 +100,8 @@
   </section>
 
   <section>
-    <h2>Derfor betyder vejret noget</h2>
-    <p>Lyd bøjer mod koldere luft og mod luft, der bevæger sig langsommere. I medvind, eller når der ligger varm luft oven på kold luft, bøjer lyden ned mod jorden igen og når langt. I modvind bøjer den væk og dør hurtigt ud.</p>
-    <h2>Det tager modellen ikke højde for</h2>
-    <p>Modellen er endnu ikke afprøvet med mikrofoner. Bakker, bygninger og skov er udeladt, og jordbunden er den samme overalt på land. Skibe under 90 m og skibe ved kaj er ikke talt med. Trafikken er gennemsnittet af 12 dage i 2026 og viser ikke, hvor skibene er lige nu. Vind i træerne, bølger og vejtrafik kan overdøve lyden.</p>
-    <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Kilder og litteratur</a> (på engelsk)</p>
+    <p class="hint">Modellen er endnu ikke afprøvet med mikrofoner.</p>
+    <p class="hint"><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Kilder og litteratur</a> (på engelsk)</p>
   </section>
 
   <footer>Af Carl Kobel, <a href="https://cmkobel.github.io">cmkobel.github.io</a></footer>
@@ -116,6 +114,72 @@
   <div id="axis"><p id="forecast-note" hidden>Vælg dit område for at se skibslyden der.</p><svg id="forecast" role="img" aria-label="Prognose for skibslyd ved 63 Hz"></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Tidspunkt i prognosen" disabled></div>
   <span id="end"></span>
 </div>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="scene" viewBox="0 0 240 110">
+    <path class="sea" d="M0 92H128V110H0z"/><path class="land" d="M128 92H240V110H128z"/>
+    <path class="thing" d="M12 82H50L45 92H18zM18 82V74H30V82zM34 82V68H40V82z"/>
+    <path class="thing" d="M200 92V78L212 68L224 78V92z"/>
+  </symbol>
+</svg>
+<dialog id="about" aria-labelledby="about-title">
+  <header>
+    <h2 id="about-title">Sådan virker modellen</h2>
+    <button type="button" id="about-close" class="quiet">Luk</button>
+  </header>
+  <p>Store skibe udsender en dyb brummen, mest fra hovedmotorens udstødning. Så dybe toner dæmpes næsten ikke af luften og kan nå mange kilometer. Modellen beregner, hvor meget der når frem til dig i det vejr, der er på vej.</p>
+  <ol>
+    <li><b>Skibene.</b> Trafikken er gennemsnittet af 12 dage i 2026. Lydstyrken bygger på svenske målinger af 288 skibe.</li>
+    <li><b>Vejret.</b> DMI's prognose giver vind og temperatur op til 250 meters højde.</li>
+    <li><b>Lyden.</b> Din browser følger lydbølgerne op til 80 km gennem luften, hen over vand og land. Til sidst lægges alle skibe sammen og sammenlignes med, hvad mennesker kan høre.</li>
+  </ol>
+
+  <h3>Vejret afgør, hvor langt lyden når</h3>
+  <p>Lyd bøjer mod den luft, hvor den bevæger sig langsomst. Det er derfor vind og temperatur i højden, der bestemmer, om brummen holdes nede ved jorden eller forsvinder opad.</p>
+  <div class="scenes">
+    <figure>
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <use href="#scene"/>
+        <path class="wind" d="M70 14H170M164 9L170 14L164 19M84 30H146M140 25L146 30L140 35M96 46H124M118 41L124 46L118 51"/>
+        <path class="ray" d="M42 66Q80 34 112 90Q150 34 196 84M42 68Q66 62 84 90Q108 52 132 90Q160 52 190 90"/>
+      </svg>
+      <figcaption><b>Medvind: når langt.</b> Vinden er stærkest i højden. Når den blæser fra skibet mod dig, bøjer lyden ned mod jorden igen og igen.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <use href="#scene"/>
+        <path class="wind" d="M226 14H142M148 9L142 14L148 19M226 30H166M172 25L166 30L172 35M226 46H190M196 41L190 46L196 51"/>
+        <path class="ray" d="M42 66Q76 64 104 6M42 68Q92 70 134 6"/>
+        <path class="stray" d="M112 48Q150 60 196 84"/>
+      </svg>
+      <figcaption><b>Modvind: lydskygge.</b> Lyden bøjer opad og hen over dig. Kun den smule, som hvirvler i luften spreder nedad, når frem.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <path class="warm" d="M0 0H240V44H0z"/><path class="cold" d="M0 44H240V92H0z"/>
+        <use href="#scene"/>
+        <path class="ray" d="M42 66Q78 20 112 90Q150 20 196 84M42 68Q66 50 84 90Q108 40 132 90Q160 40 190 90"/>
+        <text x="8" y="16">varm luft</text><text x="232" y="60" text-anchor="end">kold luft</text>
+      </svg>
+      <figcaption><b>Varm luft over kold: når langt.</b> Det sker typisk på stille, klare nætter. Den varme luft virker som et låg, og brummen kan brede sig i alle retninger, også uden vind.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <path class="cold" d="M0 0H240V44H0z"/><path class="warm" d="M0 44H240V92H0z"/>
+        <use href="#scene"/>
+        <path class="ray" d="M42 66Q86 64 124 6M42 68Q104 68 158 6"/>
+        <text x="8" y="16">kold luft</text><text x="232" y="60" text-anchor="end">varm luft</text>
+      </svg>
+      <figcaption><b>Kold luft over varm: dør ud.</b> Det er det almindelige om dagen. Uden medvind bøjer lyden væk fra jorden.</figcaption>
+    </figure>
+  </div>
+
+  <h3>Underlaget betyder også noget</h3>
+  <p>Vand kaster lyden tilbage næsten som et spejl, mens blød jord sluger en del af den. Hvor meget jorden sluger af de dybeste toner, er usikkert. Derfor kan du skifte mellem blød og hård jord og se, hvor meget det betyder.</p>
+
+  <h3>Det tager modellen ikke højde for</h3>
+  <p>Modellen er endnu ikke afprøvet med mikrofoner. Bakker, bygninger og skov er udeladt, og jordbunden er den samme overalt på land. Skibe under 90 m og skibe ved kaj er ikke talt med. Trafikken viser ikke, hvor skibene er lige nu. Vind i træerne, bølger og vejtrafik kan overdøve lyden.</p>
+</dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

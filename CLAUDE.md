@@ -34,6 +34,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 ## Conventions
 
+- **The explanation panel** (`#about` in `index.html`) describes the model to visitors. Update it when the model changes.
 - **Language:** everything a visitor sees or a screen reader says is in Danish, including map names, `aria-label` and errors. Code, comments, commits and documents are in English.
 - SI units. Heights are metres above the surface.
 - Wind is stored as `u` (towards east) and `v` (towards north). `from` is the compass direction it blows from.

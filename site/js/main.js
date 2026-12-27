@@ -481,6 +481,10 @@ async function start() {
 }
 $('retry').addEventListener('click', start);
 
+$('about-open').addEventListener('click', () => { $('about').showModal(); $('about').scrollTop = 0; });
+$('about-close').addEventListener('click', () => $('about').close());
+$('about').addEventListener('click', (e) => { if (e.target === $('about')) $('about').close(); }); // a click beside the panel
+
 postcodes = await fetch('data/postcodes.json').then((r) => (r.ok ? r.json() : []), () => []);
 openPlace();
 render();
