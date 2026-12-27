@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Simulating how low-frequency hum from ships carries in over land in Denmark.">
+<meta name="color-scheme" content="light dark">
+<title>shiphum</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f5f6e'/%3E%3Cg fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M10 21a8 8 0 0 0 0-10M16 25a15 15 0 0 0 0-18M22 29'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panel" aria-label="Controls">
+  <header>
+    <h1>shiphum</h1>
+    <p>How hum from ships carries in over land. This early version shows only the weather. The noise model comes next.</p>
+  </header>
+
+  <section>
+    <label for="q">Your area</label>
+    <div class="search">
+      <input id="q" type="text" placeholder="Postcode or town" autocomplete="off" spellcheck="false"
+        role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
+      <ul id="hits" role="listbox" aria-label="Matching places" hidden></ul>
+    </div>
+    <p class="hint">Or click the map. Your choice is saved only in this browser.</p>
+  </section>
+
+  <section id="here" aria-live="polite">
+    <p id="status">Loading the weather…</p>
+    <button id="retry" type="button" hidden>Try again</button>
+    <div id="readout" hidden>
+      <h2 id="headline"></h2>
+      <p id="layers"></p>
+      <table>
+        <caption class="sr">Temperature and wind by height</caption>
+        <thead><tr><th scope="col">Height</th><th scope="col">Air</th><th scope="col">Wind</th></tr></thead>
+        <tbody id="profile"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>On the map</h2>
+    <label class="check"><input id="show-wind" type="checkbox" checked> Wind</label>
+    <fieldset id="heights">
+      <legend>Wind height</legend>
+      <label><input type="radio" name="h" value="0" checked><span>10 m</span></label>
+      <label><input type="radio" name="h" value="2"><span>100 m</span></label>
+      <label><input type="radio" name="h" value="4"><span>250 m</span></label>
+    </fieldset>
+    <p class="hint" id="wind-hint">Longer arrows mean stronger wind.<span class="mouse"> Point at one to read it.</span></p>
+    <label class="check"><input id="show-sea" type="checkbox"> Sea marks and traffic lanes</label>
+  </section>
+
+  <section>
+    <h2>Why the weather matters</h2>
+    <p>Sound bends towards colder or slower-moving air. Downwind, or when warmer air lies on top of cold air, it bends back to the ground and carries far. Upwind it bends away and fades quickly.</p>
+    <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Sources and literature</a></p>
+  </section>
+</aside>
+
+<main id="map" aria-label="Map of Denmark"></main>
+
+<div id="timebar">
+  <output id="when" for="t">–</output>
+  <input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled>
+  <span id="end"></span>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
