@@ -17,8 +17,8 @@ export function decodeTraffic(json) {
 }
 
 /** Cells within reach of a place, with distance and bearing. */
-export function nearby(cells, place) {
-  return cells.map((c) => ({ ...c, ...offset(place, c) })).filter((c) => c.km <= RANGE);
+export function nearby(cells, place, range = RANGE) {
+  return cells.map((c) => ({ ...c, ...offset(place, c) })).filter((c) => c.km <= range);
 }
 
 /**

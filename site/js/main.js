@@ -18,12 +18,12 @@ const dark = matchMedia('(prefers-color-scheme: dark)');
 const CLASSES = [[20, '--n4'], [10, '--n3'], [0, '--n2'], [-10, '--n1']]; // dB above hearing, loudest first
 const TRAFFIC = [[0.1, '--t4'], [0.03, '--t3'], [0.01, '--t2'], [0.003, '--t1']]; // ships per cell at any moment
 const FORECAST = { every: 3, directions: 24, band: 1 }; // hours, and 63 Hz only, to keep it quick
-const PLACE_ZOOM = innerWidth < 760 ? 6.6 : 7.4; // keeps the test ship in view from Aarhus
+const PLACE_ZOOM = innerWidth < 760 ? 6.6 : 7.4;
 
 const state = {
   wx: null, hour: 0, height: 0, wind: true, sea: false, place: null,
   noise: true, traffic: true, mode: 'heard', indoors: false, soil: 'soft',
-  ship: { lat: 56.08, lon: 11.13 }, // busy part of the main lane through Kattegat [dma-ais]
+  ship: null, // the test ship, from the first time the visitor asks for it
 };
 let postcodes = [];
 let land = null, shipTraffic = null; // loaded with the weather
@@ -131,9 +131,9 @@ shipElement.className = 'ship';
 shipElement.tabIndex = 0;
 shipElement.setAttribute('role', 'button');
 shipElement.setAttribute('aria-label', 'Testskib. Træk i det, eller flyt det med piletasterne.');
-shipElement.title = 'Testskib: træk i det';
+shipElement.title = 'Træk i skibet for at flytte det';
 shipElement.innerHTML = '<svg viewBox="0 0 34 34" aria-hidden="true"><circle class="hull" cx="17" cy="17" r="15.5"/><path d="M8 18h18l-3 6H11zM12 18v-5h7v5M15 13V9h3v4"/></svg>';
-const ship = new maplibregl.Marker({ element: shipElement, draggable: true }).setLngLat([state.ship.lon, state.ship.lat]).addTo(map);
+const ship = new maplibregl.Marker({ element: shipElement, draggable: true });
 shipElement.addEventListener('click', (e) => e.stopPropagation()); // a click on the ship must not move the area
 ship.on('dragend', () => { const { lat, lng } = ship.getLngLat(); moveShip({ lat, lon: lng }); });
 shipElement.addEventListener('keydown', (e) => {
@@ -144,14 +144,32 @@ shipElement.addEventListener('keydown', (e) => {
 });
 function moveShip(to) {
   state.ship = to;
-  ship.setLngLat([to.lon, to.lat]);
+  showShip();
   updateNoise();
 }
+/** The ship is only on the map in its own view, so that nobody takes it for a real one. */
+function showShip() {
+  if (state.mode === 'ship' && state.noise && state.ship) ship.setLngLat([state.ship.lon, state.ship.lat]).addTo(map); else ship.remove();
+}
+/** Put the ship at the busiest spot within reach of the area. Only on request: it never moves while the visitor watches. */
+function bringShip() {
+  if (!shipTraffic) return; // called again when the traffic is loaded
+  const { place } = state, near = place ? trafficHere().cells : shipTraffic.cells;
+  const spot = near.length ? near.reduce((a, b) => (b.ships > a.ships ? b : a)) : nearby(shipTraffic.cells, place, Infinity).reduce((a, b) => (b.km < a.km ? b : a));
+  const points = [spot, ...(place ? [place] : [])], view = map.getBounds();
+  if (!points.every((p) => view.contains([p.lon, p.lat]))) {
+    const box = points.reduce((b, p) => b.extend([p.lon, p.lat]), new maplibregl.LngLatBounds());
+    map.fitBounds(box, { padding: 60, maxZoom: PLACE_ZOOM, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+  }
+  moveShip({ lat: spot.lat, lon: spot.lon });
+}
+const outOfReach = () => !!state.place && !!state.ship && offset(state.place, state.ship).km > RANGE;
 
 // Tables of sound loss. One around the area answers everything about the area; one around the ship is only for the map.
+// There is nothing to calculate before the visitor has chosen an area or asked for the ship.
 const areaRequest = () => state.place && { heard: true, centre: { lat: state.place.lat, lon: state.place.lon }, hour: state.hour };
-const shipRequest = () => ({ heard: false, centre: state.ship, hour: state.hour });
-const mapRequest = () => (state.mode === 'heard' && areaRequest()) || shipRequest();
+const shipRequest = () => state.ship && { heard: false, centre: state.ship, hour: state.hour };
+const mapRequest = () => (state.mode === 'ship' ? shipRequest() : areaRequest());
 const keyOf = ({ heard, centre, hour }) => `${heard} ${centre.lat} ${centre.lon} ${hour} ${state.soil}`;
 const finished = new Map(); // recent tables, so that moving the slider back is instant
 const tableOf = (request) => request && finished.get(keyOf(request));
@@ -164,7 +182,7 @@ function updateNoise() {
   if (!state.wx) return;
   clearTimeout(timer);
   const requests = { map: mapRequest(), area: areaRequest() };
-  if (requests.area && keyOf(requests.area) === keyOf(requests.map)) requests.area = null;
+  if (state.mode === 'heard') requests.area = null; // the same table
   const missing = Object.entries(requests).filter(([, request]) => request && !tableOf(request));
   drawNoise(); render();
   // A table that is already on its way is left to finish.
@@ -228,7 +246,7 @@ function showPart() {
   drawNoise(); renderNoise();
   nextPart = performance.now() + Math.max(300, 5 * (performance.now() - begun)); // leave time for the visitor on slow devices
 }
-const isReady = () => !!tableOf(mapRequest()) && (!state.place || !!tableOf(areaRequest()));
+const isReady = () => [mapRequest(), areaRequest()].every((request) => !request || !!tableOf(request));
 
 // ---------- progress, shown on top of the map ----------
 
@@ -265,7 +283,7 @@ let drawn = { look: '' };
 function drawNoise() {
   if (!map.getLayer('wind')) return; // the map style is still loading
   const request = mapRequest(), part = tableOf(request) ? null : partOf(request), rows = tableOf(request) ?? part?.rows;
-  const look = `${keyOf(request)} ${state.indoors} ${dark.matches} ${part ? part.done : 'all'}`;
+  const look = request && `${keyOf(request)} ${state.indoors} ${dark.matches} ${part ? part.done : 'all'}`;
   if (state.noise && rows && drawn.look !== look) {
     // Colour by how far the average ship is above or below the hearing threshold.
     // Directions that are not calculated yet get a light shade. Unfinished pictures are coarser, to keep old phones responsive.
@@ -280,7 +298,7 @@ function drawNoise() {
   }
   if (!map.getLayer('noise')) return;
   map.setPaintProperty('noise', 'raster-opacity', rows ? 0.7 : 0.25); // fade the old picture while calculating
-  map.setLayoutProperty('noise', 'visibility', state.noise ? 'visible' : 'none');
+  map.setLayoutProperty('noise', 'visibility', state.noise && request ? 'visible' : 'none');
 }
 
 function showPicture(id, picture, below) {
@@ -365,18 +383,17 @@ new ResizeObserver(() => renderForecast()).observe($('t'));
 const dB = (x) => (x < -20 ? 'under −20' : number(x));
 const range = (low, high) => (high < -20 ? dB(high) : `${dB(low)} til ${dB(high)}`);
 
-/** A table that is still being filled, if it has all directions with ships in them and the test ship. */
+/** A table that is still being filled, if it has all directions with ships in them. */
 function enough(rows) {
-  if (!rows || !covers(rows, offset(state.place, state.ship).bearing)) return null;
-  return reaches(trafficHere().cells, rows.length).every((km, d) => !km || rows[d]) ? rows : null;
+  return rows && reaches(trafficHere().cells, rows.length).every((km, d) => !km || rows[d]) ? rows : null;
 }
 
 /** The answer for the chosen area, as text and numbers. */
 function renderNoise() {
   const { place, indoors } = state, rows = tableOf(areaRequest()) ?? enough(partOf(areaRequest())?.rows);
-  $('mode-hint').textContent = state.mode === 'ship' ? 'Orange viser, hvor testskibet kan høres. Træk i skibet for at flytte det.'
-    : place ? 'Orange viser, hvor et skib skal være, for at du kan høre det. Træk i testskibet for at prøve en position.'
-      : 'Vælg dit område for at se, hvilke skibe du ville kunne høre. Indtil da viser kortet lyden omkring testskibet.';
+  $('mode-hint').textContent = state.mode === 'ship' ? 'Orange viser, hvor skibet kan høres. Træk i skibet for at flytte det.'
+    : place ? 'Orange viser, hvor et skib skal være, for at du kan høre det.' : 'Vælg dit område for at se, hvor et skib skal være, for at du kan høre det.';
+  renderShip();
   if (!place) $('noise').hidden = true;
   $('noise').style.opacity = rows ? '' : 0.45; // keep the old answer in view while calculating
   if (!place || !rows) return;
@@ -393,9 +410,20 @@ function renderNoise() {
       : middle.cargo > middle.passenger + 3 ? 'Det meste af lyden kommer fra fragtskibe.' : 'Fragtskibe og færger bidrager omtrent lige meget.'}`;
   $('soil-text').textContent = state.soil === 'soft' ? 'Beregnet for blød jord. Med hård jord kan lyden være meget kraftigere.' : 'Beregnet for hård jord, som giver tæt på den kraftigst mulige lyd.';
   $('levels').innerHTML = bands.map((b) => `<tr><th scope="row">${number(b.hz, b.hz % 1 ? 1 : 0)} Hz</th><td>${dB(b.middle)}</td><td>${range(b.low, b.high)}</td><td>${dB(b.hearing)}</td></tr>`).join('');
+}
 
-  const { km, bearing } = offset(place, state.ship), distance = `Testskibet ligger ${km.toFixed(0)} km mod ${compass(bearing, true)}.`;
-  if (km > RANGE) { $('ship-text').textContent = `${distance} Modellen rækker ${RANGE} km. Træk skibet tættere på.`; return; }
+/** What the test ship would give in the chosen area. */
+function renderShip() {
+  const { place, indoors } = state;
+  $('mode-hint').hidden = !state.noise;
+  $('ship-box').hidden = !state.noise || state.mode !== 'ship' || !state.ship || !state.wx;
+  if ($('ship-box').hidden) return;
+  $('ship-here').hidden = !outOfReach() || !trafficHere().cells.length;
+  if (!place) { $('ship-text').textContent = 'Vælg dit område for at se, hvor kraftigt skibet er hos dig.'; return; }
+  const { km, bearing } = offset(place, state.ship), distance = `Skibet ligger ${km.toFixed(0)} km fra dit område, mod ${compass(bearing, true)}.`;
+  if (km > RANGE) { $('ship-text').textContent = `${distance} Modellen rækker kun ${RANGE} km.`; return; }
+  const rows = tableOf(areaRequest()) ?? partOf(areaRequest())?.rows;
+  if (!rows || !covers(rows, bearing)) { $('ship-text').textContent = `${distance} Beregner…`; return; }
   const ship63 = levels(rows, km, bearing, indoors)[1];
   const wind = pathConditions(state.wx, land, state.hour, place, bearing, true).weather[0].along[2]; // at 100 m, ship to listener
   $('ship-text').textContent = `${distance} ${wind > 1 ? 'Vinden hjælper lyden hen mod dig.' : wind < -1 ? 'Vinden er imod lyden.' : 'Vinden blæser på tværs eller er svag.'
@@ -413,20 +441,9 @@ function setPlace(place, fly = false) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     map[still ? 'jumpTo' : 'flyTo']({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), PLACE_ZOOM) });
   }
-  bringShip();
   render();
   updateNoise();
   updateForecast();
-}
-
-/** Move the test ship to the busiest spot nearby if it is out of reach. */
-function bringShip() {
-  if (!state.place || !shipTraffic || offset(state.place, state.ship).km <= RANGE) return;
-  const { cells } = trafficHere();
-  if (!cells.length) return;
-  const busiest = cells.reduce((a, b) => (b.ships > a.ships ? b : a));
-  state.ship = { lat: busiest.lat, lon: busiest.lon };
-  ship.setLngLat([busiest.lon, busiest.lat]);
 }
 
 /** Show the area in the address, or else the saved one. A shared link does not replace the visitor's saved area. */
@@ -436,7 +453,6 @@ function openPlace() {
   if (!state.place) return;
   history.replaceState(null, '', `#${toHash(postcodes, state.place)}`);
   map.jumpTo({ center: [state.place.lon, state.place.lat], zoom: PLACE_ZOOM });
-  bringShip();
 }
 addEventListener('hashchange', () => { openPlace(); render(); updateNoise(); updateForecast(); });
 
@@ -503,7 +519,7 @@ function render() {
   $('readout').hidden = !p;
   $('status').hidden = !!p;
   if (!p) {
-    $('status').textContent = place ? 'Punktet ligger uden for vejrkortet. Vælg et sted i eller nær Danmark.' : 'Vælg dit område for at se vejret der.';
+    $('status').textContent = place ? 'Punktet ligger uden for vejrkortet. Vælg et sted i eller nær Danmark.' : 'Skriv dit postnummer for at se, om skibene kan høres hos dig.';
     return;
   }
   const ground = p.wind[0], inv = inversion(p.temp), top = p.temp.at(-1);
@@ -523,9 +539,13 @@ function render() {
 // ---------- controls ----------
 
 $('t').addEventListener('input', (e) => { direction = +e.target.value < state.hour ? -1 : 1; state.hour = +e.target.value; $('t').setAttribute('aria-valuetext', clock.format(state.wx.time[state.hour] * 1000)); render(); drawWind(); updateNoise(); renderForecast(); });
-$('show-noise').addEventListener('change', (e) => { state.noise = e.target.checked; $('modes').disabled = !state.noise; drawNoise(); });
+$('show-noise').addEventListener('change', (e) => { state.noise = e.target.checked; $('modes').disabled = !state.noise; showShip(); drawNoise(); render(); });
 $('show-traffic').addEventListener('change', (e) => { state.traffic = e.target.checked; drawTraffic(); });
-$('modes').addEventListener('change', (e) => { state.mode = e.target.value; updateNoise(); });
+$('modes').addEventListener('change', (e) => {
+  state.mode = e.target.value;
+  if (state.mode === 'ship' && (!state.ship || outOfReach())) bringShip(); else { showShip(); updateNoise(); }
+});
+$('ship-here').addEventListener('click', bringShip);
 $('soil').addEventListener('change', (e) => { state.soil = e.target.value; updateNoise(); updateForecast(); });
 $('where').addEventListener('change', (e) => { state.indoors = e.target.value === 'in'; drawNoise(); render(); renderForecast(); });
 $('show-wind').addEventListener('change', (e) => { state.wind = e.target.checked; $('heights').disabled = !state.wind; popup.remove(); drawWind(); });
@@ -543,7 +563,7 @@ async function start() {
     land = coastline;
     shipTraffic = traffic.cells ? traffic : { grid: traffic.grid, cells: decodeTraffic(traffic) };
     state.wx = wx;
-    bringShip();
+    if (state.mode === 'ship' && !state.ship) bringShip();
     const last = state.wx.time.length - 1;
     state.hour = Math.min(state.hour, last);
     Object.assign($('t'), { max: last, value: state.hour, disabled: false });

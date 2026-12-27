@@ -23,6 +23,7 @@ body {
 }
 #panel { grid-area: panel; position: relative; overflow-y: auto; border-right: 1px solid var(--line); padding: 20px; }
 #map { grid-area: map; min-width: 0; min-height: 0; }
+#ship-box { margin: 10px 0 14px; }
 #calc, #noscript {
   grid-area: map; z-index: 2; align-self: start; justify-self: center; margin: 12px; padding: 9px 16px 11px; max-width: min(400px, 100% - 150px);
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px rgb(0 0 0 / .25); font-size: 14px;
@@ -85,6 +86,9 @@ button { height: 38px; padding: 0 14px; border: 0; border-radius: 8px; backgroun
 #about header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -24px 8px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
 #about h2 { margin: 0; font-size: 20px; }
 #about h3 { margin: 18px 0 4px; font-size: 16px; }
+.ref { color: var(--soft); font-size: .8em; white-space: nowrap; }
+#about #sources { padding-left: 1.7em; color: var(--soft); font-size: 13px; }
+#sources a { overflow-wrap: anywhere; }
 #about ol { margin: 0; padding-left: 20px; }
 #about li { margin-bottom: 4px; }
 .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; margin-top: 10px; }
@@ -103,7 +107,6 @@ button { height: 38px; padding: 0 14px; border: 0; border-radius: 8px; backgroun
 .wind { stroke: var(--soft); stroke-width: 1.6; }
 
 #noise:not([hidden]) + #readout { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-h3 { margin: 14px 0 2px; font-size: 14px; }
 .scale { display: flex; align-items: center; gap: 3px; margin-top: 0; }
 .scale i { width: 22px; height: 12px; border-radius: 3px; }
 .scale i:first-of-type { margin-left: 5px; }

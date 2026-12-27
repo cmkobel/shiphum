@@ -34,7 +34,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 
 ## Conventions
 
-- **The explanation panel** (`#about` in `index.html`) describes the model to visitors. Update it when the model changes.
+- **The explanation panel** (`#about` in `index.html`) describes the model to visitors. Update it when the model changes. Its numbered sources must be in `REFERENCES.md`, and each number must stand by a claim that the source itself makes. Keep the results that speak against the model.
 - **Language:** everything a visitor sees or a screen reader says is in Danish, including map names, `aria-label` and errors. Code, comments, commits and documents are in English.
 - SI units. Heights are metres above the surface.
 - Wind is stored as `u` (towards east) and `v` (towards north). `from` is the compass direction it blows from.
@@ -43,6 +43,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - Times are UTC in data and Europe/Copenhagen on screen.
 - Map style icons share one namespace with ours. The style already has an icon called `arrow`, so prefix ours with `shiphum-`.
 - The directions of a table are independent, so the map fills in direction by direction when a table takes more than 0.7 s. Directions with ships are calculated first, and the answer appears when those are done. After that the order is by tailwind. A table with directions left out must still have its full length, because `lookup` gets the angles from it.
+- The test ship is only on the map in the view "Prøv et skib". It never moves by itself while the visitor watches; out of reach, a button offers to move it. Without an area nothing is calculated.
 - `#calc` on top of the map shows progress, and says so if the browser cannot run the model. The plain script in `index.html` covers browsers that cannot even start `main.js`, so keep it to old JavaScript.
 - After changing the map, look at it in a browser. Unit tests cannot see an arrow that points the wrong way.
 

@@ -42,8 +42,6 @@
         <tbody id="levels"></tbody>
       </table>
       <p class="hint">Høregrænsen er gennemsnittet i stille omgivelser. Den varierer med omkring 6 dB fra person til person.</p>
-      <h3>Testskib</h3>
-      <p id="ship-text"></p>
     </div>
     <div id="readout" hidden>
       <h2 id="headline"></h2>
@@ -64,8 +62,13 @@
     <fieldset id="modes">
       <legend>Lydkort</legend>
       <label><input type="radio" name="mode" value="heard" checked><span>Skibe jeg hører</span></label>
-      <label><input type="radio" name="mode" value="ship"><span>Rundt om skibet</span></label>
+      <label><input type="radio" name="mode" value="ship"><span>Prøv et skib</span></label>
     </fieldset>
+    <p class="hint" id="mode-hint"></p>
+    <div id="ship-box" aria-live="polite" hidden>
+      <p id="ship-text"></p>
+      <button id="ship-here" type="button" class="quiet">Flyt skibet hertil</button>
+    </div>
     <fieldset id="where">
       <legend>Lyttested</legend>
       <label><input type="radio" name="where" value="out" checked><span>Udendørs</span></label>
@@ -77,7 +80,6 @@
       <label><input type="radio" name="soil" value="hard"><span>Hård jord</span></label>
     </fieldset>
     <p class="hint">Blød er landbrugsjord. Hård kaster næsten al lyd tilbage. Det vides ikke, hvad der passer bedst til dyb brummen.</p>
-    <p class="hint" id="mode-hint"></p>
     <p class="hint" id="legend-title">Et gennemsnitligt skib i forhold til høregrænsen:</p>
     <ul id="legend" aria-labelledby="legend-title">
       <li><i style="background: var(--n4)"></i>Mere end 20 dB over</li>
@@ -144,15 +146,15 @@
     <h2 id="about-title">Sådan virker modellen</h2>
     <button type="button" id="about-close" class="quiet">Luk</button>
   </header>
-  <p>Store skibe udsender en dyb brummen, mest fra hovedmotorens udstødning. Så dybe toner dæmpes næsten ikke af luften og kan nå mange kilometer. Modellen beregner, hvor meget der når frem til dig i det vejr, der er på vej.</p>
+  <p>Store skibe udsender en dyb brummen, mest fra hovedmotorens udstødning <span class="ref">[1]</span>. Så dybe toner dæmpes næsten ikke af luften og kan nå mange kilometer. Modellen beregner, hvor meget der når frem til dig i det vejr, der er på vej.</p>
   <ol>
-    <li><b>Skibene.</b> Trafikken er gennemsnittet af 12 dage i 2026. Lydstyrken bygger på svenske målinger af 288 skibe.</li>
+    <li><b>Skibene.</b> Trafikken er gennemsnittet af 12 dage i 2026 i Søfartsstyrelsens AIS-data. Lydstyrken bygger på svenske målinger af 288 skibe <span class="ref">[1]</span>.</li>
     <li><b>Vejret.</b> DMI's prognose giver vind og temperatur op til 250 meters højde.</li>
-    <li><b>Lyden.</b> Din browser følger lydbølgerne op til 80 km gennem luften, hen over vand og land. Til sidst lægges alle skibe sammen og sammenlignes med, hvad mennesker kan høre.</li>
+    <li><b>Lyden.</b> Din browser følger lydbølgerne op til 80 km gennem luften, hen over vand og land. Metoden hedder den parabolske ligning og bruges meget til lyd over lange afstande <span class="ref">[2, 3]</span>. Til sidst lægges alle skibe sammen og sammenlignes med, hvad mennesker kan høre <span class="ref">[4]</span>.</li>
   </ol>
 
   <h3>Vejret afgør, hvor langt lyden når</h3>
-  <p>Lyd bøjer mod den luft, hvor den bevæger sig langsomst. Det er derfor vind og temperatur i højden, der bestemmer, om brummen holdes nede ved jorden eller forsvinder opad.</p>
+  <p>Lyd bøjer mod den luft, hvor den bevæger sig langsomst. Det er derfor vind og temperatur i højden, der bestemmer, om brummen holdes nede ved jorden eller forsvinder opad <span class="ref">[5]</span>.</p>
   <div class="scenes">
     <figure>
       <svg viewBox="0 0 240 110" aria-hidden="true">
@@ -169,7 +171,7 @@
         <path class="ray" d="M42 66Q76 64 104 6M42 68Q92 70 134 6"/>
         <path class="stray" d="M112 48Q150 60 196 84"/>
       </svg>
-      <figcaption><b>Modvind: lydskygge.</b> Lyden bøjer opad og hen over dig. Kun den smule, som hvirvler i luften spreder nedad, når frem.</figcaption>
+      <figcaption><b>Modvind: lydskygge.</b> Lyden bøjer opad og hen over dig. Kun den smule, som hvirvler i luften spreder nedad, når frem <span class="ref">[5, 6]</span>.</figcaption>
     </figure>
     <figure>
       <svg viewBox="0 0 240 110" aria-hidden="true">
@@ -192,10 +194,28 @@
   </div>
 
   <h3>Underlaget betyder også noget</h3>
-  <p>Vand kaster lyden tilbage næsten som et spejl, mens blød jord sluger en del af den. Hvor meget jorden sluger af de dybeste toner, er usikkert. Derfor kan du skifte mellem blød og hård jord og se, hvor meget det betyder.</p>
+  <p>Vand kaster lyden tilbage næsten som et spejl, mens blød jord sluger en del af den. Hvor meget jorden sluger af de dybeste toner, er usikkert <span class="ref">[7]</span>. Derfor kan du skifte mellem blød og hård jord og se, hvor meget det betyder.</p>
+
+  <h3>Hvad siger målinger over hav?</h3>
+  <p>Ved Kalmarsund i Sverige målte forskere lyd over 10 km, fra et fyr til kysten. En model af samme type som denne ramte godt, når vejret blev målt samtidig <span class="ref">[7]</span>.</p>
+  <p>I Japan målte man i 14 måneder over 5 km hav, dog ved lysere toner. Lyden kunne svinge 50 dB eller mere på et døgn <span class="ref">[8]</span>, men den kunne ikke forudsiges ud fra det vejr, der blev målt på stedet. Tydeligst var sammenhængen med varm luft over kold <span class="ref">[9]</span>. Vejret betyder altså meget, men modellen kan tage fejl på en bestemt dag.</p>
 
   <h3>Det tager modellen ikke højde for</h3>
-  <p>Modellen er endnu ikke afprøvet med mikrofoner. Bakker, bygninger og skov er udeladt, og jordbunden er den samme overalt på land. Skibe under 90 m og skibe ved kaj er ikke talt med. Trafikken viser ikke, hvor skibene er lige nu. Vind i træerne, bølger og vejtrafik kan overdøve lyden.</p>
+  <p>Modellen er endnu ikke afprøvet med mikrofoner. Bakker, bygninger og skov er udeladt, og jordbunden er den samme overalt på land. Skibe under 90 m og skibe ved kaj er ikke talt med. Lyden i modvind er et groft skøn, for målingerne er lavet tættere på og ved lysere toner <span class="ref">[5, 6]</span>. Trafikken viser ikke, hvor skibene er lige nu. Vind i træerne, bølger og vejtrafik kan overdøve lyden.</p>
+
+  <h3>Kilder</h3>
+  <ol id="sources">
+    <li>Genell m.fl. (2024). <i>Ship noise in coastal regions.</i> IVL, rapport C 821. <a href="https://www.diva-portal.org/smash/get/diva2:1841207/FULLTEXT01.pdf">PDF</a></li>
+    <li>Gilbert og White (1989). Application of the parabolic equation to sound propagation in a refracting atmosphere. <i>J. Acoust. Soc. Am.</i> 85, 630–637. <a href="https://doi.org/10.1121/1.397587">10.1121/1.397587</a></li>
+    <li>West, Gilbert og Sack (1992). A tutorial on the parabolic equation (PE) model used for long range sound propagation in the atmosphere. <i>Applied Acoustics</i> 37, 31–49. <a href="https://doi.org/10.1016/0003-682X(92)90009-H">10.1016/0003-682X(92)90009-H</a></li>
+    <li>Watanabe og Møller (1990). Hearing thresholds and equal loudness contours in free field at frequencies below 1 kHz. <i>J. Low Freq. Noise Vib.</i> 9, 135–148. <a href="https://doi.org/10.1177/026309239000900402">10.1177/026309239000900402</a></li>
+    <li>Gilbert, Raspet og Di (1990). Calculation of turbulence effects in an upward-refracting atmosphere. <i>J. Acoust. Soc. Am.</i> 87, 2428–2437. <a href="https://doi.org/10.1121/1.399088">10.1121/1.399088</a></li>
+    <li>McBride m.fl. (1992). Scattering of sound by atmospheric turbulence: Predictions in a refractive shadow zone. <i>J. Acoust. Soc. Am.</i> 91, 1336–1340. <a href="https://doi.org/10.1121/1.402462">10.1121/1.402462</a></li>
+    <li>Bolin, Boué og Karasalo (2009). Long range sound propagation over a sea surface. <i>J. Acoust. Soc. Am.</i> 126, 2191–2197. <a href="https://doi.org/10.1121/1.3238236">10.1121/1.3238236</a></li>
+    <li>Konishi, Tanioku og Maekawa (2000). Long time measurement of long range sound propagation over an ocean surface. <i>Applied Acoustics</i> 61, 149–172. <a href="https://doi.org/10.1016/S0003-682X(00)00009-8">10.1016/S0003-682X(00)00009-8</a></li>
+    <li>Konishi og Maekawa (2001). Interpretation of long term data measured continuously on long range sound propagation over sea surfaces. <i>Applied Acoustics</i> 62, 1183–1210. <a href="https://doi.org/10.1016/S0003-682X(00)00096-7">10.1016/S0003-682X(00)00096-7</a></li>
+  </ol>
+  <p class="hint"><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Alle kilder og data</a> (på engelsk)</p>
 </dialog>
 <script type="module" src="js/main.js"></script>
 </body>
