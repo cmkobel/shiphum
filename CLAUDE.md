@@ -20,7 +20,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - `site/js/pool.js`, `site/js/noise-worker.js`: run the solver in background workers.
 - `site/js/pictures.js`, `site/js/chart.js`: noise and traffic pictures; forecast and weather charts.
 - `site/js/main.js`: map, sidebar, time slider.
-- `tools/traffic.py`, `tools/land.py`: make `site/data/traffic.json` and `land.json`. `tools/check_traffic.mjs` checks the traffic average against real positions.
+- `tools/traffic.py`, `tools/land.py`: make `site/data/traffic.json` and `land.json`. `tools/check_traffic.mjs` checks the traffic average against real positions. `tools/check_kalmar.mjs` checks the model against sound measured over 10 km of sea.
 - `papers/`: the user's copies of papers. Ignored by git. They are copyrighted, so never commit or publish them.
 - `site/vendor/`: copied libraries. Do not edit; replace with a new release.
 
@@ -53,7 +53,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - **Traffic forecast:** use average traffic per map cell, about 2 km, and let the weather forecast do the rest. Live ship positions are not needed.
 - **What counts as traffic:** ships of 90 m or more moving at 3 knots or more, one day a month. Ferries and cruise ships are kept apart from cargo ships in the file, and the site says which of them dominates. Ships at berth are left out, because their loudness is unknown.
 - **Range of levels:** drawn from random moments, with ships independent of each other and loudness normally distributed in dB.
-- **Ground:** the visitor chooses soft (200 cgs rayls, farmland [gilbert1989]) or hard (4 × 10⁵, fitted at 80 Hz in [bolin2009]). Soft is the start value. The choice changes levels near the coast by up to about 35 dB in light wind, and no measurement settles it, so never present one of them as the answer.
+- **Ground:** the visitor chooses soft (200 cgs rayls, farmland [gilbert1989]) or hard (4 × 10⁵, fitted at 80 Hz in [bolin2009]). Soft is the start value. The choice changes levels near the coast by up to about 35 dB in light wind, and no measurement settles it, so never present one of them as the answer. The case for hard is weak: the 80 Hz levels behind it differ by 12 to 16 dB between the paper and its report [boue2007], and at 200 Hz only soft fits.
 - **Solver:** a wide-angle Crank–Nicolson parabolic equation in the browser, with 5 grid points per wavelength and steps of 1.4 wavelengths. That is usually within 0.6 dB rms of a much finer grid. The sound speed must be averaged over each grid cell: point values near the ground gave errors of several dB.
 - **Speed:** old phones are 10 to 20 times slower than a new laptop, so every calculation counts. The equations are solved from the bottom and the top at the same time, a direction stops when the strongest sound left is 10 dB below the upwind limit, and the forecast only covers directions with ships. None of this changes the levels: 29 of 307,200 values in 640 random weather cases moved by more than 0.05 dB, at most 1.8 dB and all beyond 50 km. Compare with the old results in the same way after changing the solver.
 - **One frequency per band:** averaging over ±11 % in distance stands in for a band average and is much faster. It is within 1 to 1.6 dB rms of a six-frequency average, coasts included. The average must follow the local trend: a plain energy average gave 5 dB too much behind a coast.

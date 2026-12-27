@@ -34,10 +34,10 @@ const SPEED = { ppw: 5, stepLam: 1.4 }; // within 1 dB rms of a much finer grid,
 // [mcbride1992, Figure 7]. That is 19 dB below free field. At 1.4 km and 300 to 1200 Hz, measured levels were 15 dB (crosswind)
 // to 25 dB (upwind) below free field and no longer changed with distance [gilbert1990, Figure 6]. Using this at lower
 // frequencies and tens of kilometres is an assumption.
-const SHADOW = 25;
+export const SHADOW = 25;
 
 // Flow resistivity of land in cgs rayls. Soft: farmland [gilbert1989]. Hard: the value that fitted 80 Hz measurements
-// across the Kalmar Strait, which the authors call unrealistic for the pasture there [bolin2009]. The truth is unknown.
+// across the Kalmar Strait, which the authors call unrealistic for the pasture there [bolin2009]. Those 80 Hz levels are in doubt, see README.md. The truth is unknown.
 export const SOIL = { soft: 200, hard: 4e5 };
 const ROUGHNESS = { sea: 2e-4, land: 0.05 }; // metres, sets how fast the wind grows with height near the ground
 

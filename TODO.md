@@ -4,14 +4,20 @@ Planned work that is not covered by the steps in README.md. Keys in brackets ref
 
 ## Test the model against published measurements
 
-No prediction has been compared with a real measurement yet. These tests come before our own microphones (step 5). They are offline checks and do not need to be shown on the site. In order of value:
+The first test is done and the model did not pass on the weather: see README.md. These tests come before our own microphones (step 5). They are offline checks and do not need to be shown on the site. In order of value:
 
-- [ ] **1. Sound over 10 km of sea [bolin2009].** The closest match to our case: 80, 200 and 400 Hz from a lighthouse in the Kalmar Strait (source at 30 m) to a microphone on Öland (1.7 m high, 750 m inland), during one week in June.
-  - Read the measured transmission loss (Figure 6) and the sound speed profiles (Figure 4) from the charts, with an estimate of the reading error.
-  - Run `pe.js` with those profiles at 80 and 200 Hz, and compare hour by hour and as daily averages. Report bias and rms error.
-  - Try their ground values: 200 cgs rayls did not fit at 80 Hz, where they needed a nearly hard surface. We use 200 for farmland.
+- [x] **1. Sound over 10 km of sea [bolin2009], [boue2007].** Done on 2026-12-28, result in README.md. The closest match to our case: 80, 200 and 400 Hz from a lighthouse in the Kalmar Strait (source at 30 m) to a microphone on Öland (1.7 m high, 750 m inland), 15 to 21 June 2005. The report [boue2007] lists every measurement with its time. The sound speed profiles are read from the colours of Figure 4 in the paper.
+  - **Plan, written on 2026-12-28 before the model was run on these data.**
+  - *Known problem.* At 200 and 400 Hz the report and the paper show the same measurements. At 80 Hz the loss in the paper is 12 to 16 dB lower than in the report, on every day, and neither explains why. The absolute level at 80 Hz can therefore not be judged. The model is compared with both.
+  - *Model.* As on the site: water hard, land soft (200) or hard (4 × 10⁵), average over ±11 % in distance, upwind limit `SHADOW`. Only the weather differs: the measured profile, the same along the whole path. 80 and 200 Hz.
+  - *Is the solver right?* Without the upwind limit and with the ground of the paper, compare with their calculation without turbulence, the black curve in Figure 6. Agreement: within 6 dB rms in the hours where that curve is below 100 dB.
+  - *Does the weather have the right effect?* Compare hourly means after removing the average difference. Agreement: correlation of at least 0.7, and a spread of the differences that is at most 8 dB and smaller than the spread of the measurements themselves.
+  - *Is the level right?* 200 Hz only. Agreement: average difference of at most 5 dB. Each ground is judged on its own.
+  - *Reading errors.* Repeat with random errors of 0.5 m/s in the profiles and with the time of the profiles moved by an hour, and report how much the results move.
+  - Hours in sound shadow are listed separately, because they test `SHADOW` (item 2) and not the solver.
+  - *Left over.* Ask the authors which 80 Hz levels are right, and for the original profiles. Read the wind profiles in Appendix 2 of [boue2007] to replace the colour readings. The report also has measurements from June 2006, but no profiles for them.
 - [ ] **2. The upwind limit (`SHADOW` in `noise.js`).** The weakest assumption in the model, based on measurements at 230 m and 1.4 km. In [bolin2009] the receiver was in sound shadow for more than 60 % of the week, and the authors conclude that turbulence must be included.
-  - Compare the measured shadow levels at 10 km with our fixed limit of 25 dB below a hard surface.
+  - Compare the measured shadow levels at 10 km with our fixed limit of 25 dB below a hard surface. First look, from item 1 at 200 Hz: the limit gives a loss of 106 dB. In the hours where it decided the level, the measured loss was 81 to 104 dB, so the sound was louder than the limit. In other hours the measured loss reached 118 dB.
   - If the limit is wrong, choose between a new value, one that depends on frequency or distance, and the turbulence method in the paper. Do not tune it to this one week and then count the same week as a test.
 - [ ] **3. Range of levels over 5 km of sea [konishi2000], [konishi2001].** Hourly measurements for 14 months.
   - Compare the spread of excess attenuation, and how it changes with wind along the path, with what the model gives for similar weather.
@@ -56,5 +62,4 @@ Add the sensor and the archive to REFERENCES.md when they are used.
 
 ## References
 
-- [ ] Update REFERENCES.md: put bolin2009, konishi2000 and konishi2001 to "yes" or "partly" once the parts used have been read.
-- [ ] Ask the authors of [bolin2009] whether they can share the measurements, if reading the charts is too inaccurate.
+- [ ] Update REFERENCES.md: put konishi2000 and konishi2001 to "yes" or "partly" once the parts used have been read.

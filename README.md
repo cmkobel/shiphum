@@ -28,11 +28,31 @@ What has been checked:
 - **Grid:** usually within 0.6 dB rms of a much finer grid. Up to about 1 dB in strong wind over land.
 - **Traffic:** compared with real ship positions at three places, the predicted range holds about 80 % of the moments, as it should. The day's mean level is usually within 3 dB rms. It is much worse where only a few nearby ships are heard, such as upwind in Korsør. Run `node tools/check_traffic.mjs` to repeat this.
 
-These checks show that the equations are solved correctly and that the traffic is realistic. They do not show that the predictions are right. That takes measurements. The main uncertainties:
+These checks show that the equations are solved correctly and that the traffic is realistic. They do not show that the predictions are right. That takes measurements.
+
+### First test against measured sound: failed on the weather
+
+Tones from a lighthouse, measured 750 m inland after 9 km of sea in the Kalmar Strait, 15 to 21 June 2005 [bolin2009, boue2007]. The model used the wind and temperature measured there. The limits for agreement were set before the first run. Run `node tools/check_kalmar.mjs` to repeat it.
+
+| Question | Limit | 80 Hz | 200 Hz |
+|---|---|---|---|
+| Does the loss follow the weather from hour to hour? Correlation | at least 0.7 | 0.55, **no** | 0.49, **no** |
+| Spread of the errors | at most 8 dB | 12 dB, **no** | 12 dB, **no** |
+| Average level, soft ground | within 5 dB | cannot be judged | 4 dB too loud, **yes** |
+| Average level, hard ground | within 5 dB | cannot be judged | 12 dB too loud, **no** |
+| Same result as the authors' calculation without turbulence, rms | within 6 dB | 9 dB, **no** | 10 dB, **no** |
+
+- **What it means.** The model gets the big differences between days partly right, but a single hour can be up to about 30 dB wrong. The authors' own calculation, with the original weather data and turbulence, would not have met the limits either: correlation 0.66 and 0.55, spread 10 dB.
+- **80 Hz.** The paper and the report behind it give losses that differ by 12 to 16 dB for the same days, without an explanation. The daily means of the model are within about 5 dB of the report on four of seven days, and of the paper on two of six.
+- **The authors' calculation is not a sure answer.** Their printed 80 Hz sound field is about 8 dB louder than is possible 1 km from the source. Ours is within 0.1 dB of the exact solution there in still air.
+- **Weak points of the test.** The sound speed was read from the colours of a chart. Random errors of 0.5 m/s in it change the correlation by about 0.1, which is not enough to explain the result. The same profile was used along the whole path, and 200 Hz is above our bands.
+
+### Main uncertainties
+
 
 - **Ships.** The quietest and loudest of 288 measured ships are up to 27 dB below and 17 dB above the average [genell2024]. The average itself could be up to 6 dB higher, depending on how the report corrected its sensors.
 - **Upwind.** Turbulence decides the level there. The model uses a fixed limit, 19 dB below free field. Measurements at 230 to 1400 m and 250 to 1200 Hz gave 15 to 25 dB [mcbride1992, gilbert1990]. At tens of kilometres and lower pitch this is a guess.
-- **Ground on land.** This can decide the answer. In a light east wind (4 m/s) the typical 63 Hz level in central Aarhus is 33 dB with soft ground and 47 dB with hard ground, and the hum is audible outdoors 27 % or 100 % of the time. Soft is the published value for farmland [gilbert1989]. In the only comparable measurement, across 10 km of sea, 80 Hz fitted nearly hard ground, although the shore was pasture [bolin2009]. The site starts with soft and lets you switch.
+- **Ground on land.** This can decide the answer. In a light east wind (4 m/s) the typical 63 Hz level in central Aarhus is 33 dB with soft ground and 47 dB with hard ground, and the hum is audible outdoors 27 % or 100 % of the time. Soft is the published value for farmland [gilbert1989]. In the only comparable measurement, across 10 km of sea, the authors needed nearly hard ground at 80 Hz, although the shore was pasture [bolin2009]. That evidence is weak, because the 80 Hz levels are in doubt (see the test above). At 200 Hz soft ground fits and hard does not. The site starts with soft and lets you switch.
 - **Terrain.** Hills, buildings and forest are ignored.
 - **Not counted.** Ships under 90 m, ships at berth, and changes in traffic over the day and year.
 - **Background noise.** Audible means above the average hearing threshold in silence. Wind, waves and traffic can cover the hum.
