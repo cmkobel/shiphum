@@ -1,10 +1,11 @@
 // Sound level along one direction, solved with a wide-angle Crank-Nicolson parabolic equation.
-// Method described in [gilbert1989] and [west1992], see the note in REFERENCES.md. Assumes a flat, acoustically hard surface and
+// Method as in [gilbert1989] and [west1992]. Assumes a flat surface, hard unless an impedance is given, and
 // an effective sound speed (sound speed plus the wind component along the path). No turbulence.
 
 /**
  * @param {number} freq Frequency in Hz.
- * @param {{to: number, c: (z: number) => number}[]} segments Sound speed profile by distance; each applies up to `to` metres.
+ * @param {{to: number, c: (z: number) => number, impedance?: [number, number]}[]} segments Conditions by distance, each up to
+ *   `to` metres: sound speed by height, and ground impedance relative to air (real, imaginary). No impedance means hard.
  * @param {number} zs Source height in metres.
  * @param {number} zr Receiver height in metres.
  * @param {number} rmax Distance in metres.
@@ -40,12 +41,24 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
   const wr = new Float64Array(n), wi = new Float64Array(n); // 1 / pivot
   const er = new Float64Array(n), ei = new Float64Array(n); // upper factor
 
-  function factor(c) {
+  const index = new Float64Array(n); // squared refractive index
+  let profile = null;
+
+  function factor({ c, impedance }) {
+    if (c !== profile) for (let j = 0; j < n; j++) index[j] = (c0 / cellMean(c, j * dz, dz)) ** 2;
+    profile = c;
+    // The ground enters through the mirrored point below the surface [west1992, section 5].
+    let gr = 0, gi = 0;
+    if (impedance) {
+      const [re, im] = impedance, q = (re * re + im * im) * k0 * dz;
+      gr = (2 * im) / q;
+      gi = (2 * re) / q;
+    }
     for (let j = 0; j < n; j++) {
       const z = j * dz;
-      const m = (c0 / cellMean(c, z, dz)) ** 2;
-      const sr = m - 1 - 2 * od;
-      const si = z > ztop ? 0.5 * m * ((z - ztop) / absorber) ** 2 : 0;
+      const m = index[j];
+      const sr = m - 1 - 2 * od + (j ? 0 : gr);
+      const si = (z > ztop ? 0.5 * m * ((z - ztop) / absorber) ** 2 : 0) + (j ? 0 : gi);
       let dR = 1 + br * sr - bi * si;
       let dI = br * si + bi * sr;
       if (j) {
@@ -68,10 +81,13 @@ export function solve(freq, segments, zs, zr, rmax, bin, { ppw = 6, stepLam = 1,
   const sum = new Float64Array(bins);
   const count = new Uint32Array(bins);
   let seg = 0;
-  factor(segments[0].c);
+  factor(segments[0]);
   for (let m = 1; m <= steps; m++) {
     const r = m * dr;
-    if (r - dr >= segments[seg].to && seg < segments.length - 1) factor(segments[++seg].c);
+    if (r - dr >= segments[seg].to && seg < segments.length - 1) {
+      while (r - dr >= segments[seg + 1].to && seg < segments.length - 2) seg++;
+      factor(segments[++seg]);
+    }
     let ar = 0, ai = 0;
     for (let j = 0; j < n; j++) {
       const R = pr[j] - (lr * ar - li * ai);
@@ -103,6 +119,12 @@ function cellMean(c, z, dz) {
   let s = 0;
   for (let i = 0; i < 8; i++) s += c(lo + ((i + 0.5) / 8) * h);
   return s / 8;
+}
+
+/** Impedance of porous ground relative to air, for a flow resistivity in cgs rayls (Delany and Bazley, see [gilbert1989]). */
+export function groundImpedance(freq, resistivity) {
+  const x = freq / resistivity;
+  return [1 + 9.08 * x ** -0.75, 11.9 * x ** -0.73];
 }
 
 /** Exact level over a hard surface in still, uniform air. Used to test the solver. */

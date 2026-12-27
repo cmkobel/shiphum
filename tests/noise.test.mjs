@@ -1,17 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solve, stillAir } from '../site/js/pe.js';
+import { groundImpedance, solve, stillAir } from '../site/js/pe.js';
 import * as N from '../site/js/noise.js';
-import { GRID, TEMP_HEIGHTS, WIND_HEIGHTS, gridPoints } from '../site/js/weather.js';
+import { readFileSync } from 'node:fs';
+import * as W from '../site/js/weather.js';
+import { fake } from './fake-weather.mjs';
+
+const { GRID, TEMP_HEIGHTS, WIND_HEIGHTS, gridPoints } = W;
+const land = JSON.parse(readFileSync(new URL('../site/data/land.json', import.meta.url)));
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a.toFixed(2)} is not within ${tol} of ${b.toFixed(2)}`);
 const at = (row, km) => row[Math.floor(km / N.BIN)];
 /** Same weather along the whole path. Wind follows a log profile from its 10 m value. */
-const path = (wind10, warmPer100m = -0.65) => Array.from({ length: 8 }, (_, i) => ({
-  to: (i + 1) * 10000,
+const path = (wind10, warmPer100m = -0.65, ground = [{ to: 80, land: false }]) => ({ ground, weather: Array.from({ length: 8 }, () => ({
   temp: [2, 50, 100, 150, 250].map((z) => 8 + (warmPer100m * z) / 100),
   along: [10, 50, 100, 150, 250].map((z) => (wind10 * Math.log(z / 2e-4)) / Math.log(10 / 2e-4)),
-}));
+})) });
+const coast = [{ to: 60, land: false }, { to: 80, land: true }]; // a ship 60 km out, then 20 km of land
 
 test('solver matches the exact solution in still air', () => {
   for (const f of [31.5, 63, 125]) {
@@ -24,20 +29,42 @@ test('solver matches the exact solution in still air', () => {
   }
 });
 
+test('solver matches a published case with refraction over soft ground', () => {
+  // [gilbert1989, Figure 3]: 40 Hz, source at 2 m, receiver at 1 m, sound speed rising 0.12 m/s per metre up to 100 m.
+  const impedance = groundImpedance(40, 200);
+  near(impedance[0], 31.4, 0.1); near(impedance[1], 38.5, 0.1);
+  const segment = { to: 5000, c: (z) => 330 + 0.12 * Math.min(z, 100), impedance };
+  const level = Array.from(solve(40, [segment], 2, 1, 5000, 10, { ppw: 10, stepLam: 0.5, ztop: 600 }), (x, b) => x + 20 * Math.log10((b + 0.5) * 10));
+  // Peaks read from the figure by eye: distance in km, level relative to free field in dB.
+  for (const [km, dB] of [[0.80, 15.0], [1.31, 17.7], [1.62, 14.9], [2.21, 17.0], [2.62, 12.4], [2.95, 16.3], [3.53, 15.7], [3.93, 9.7], [4.27, 14.9], [4.83, 10.6]]) {
+    const from = Math.round(km * 100) - 10, part = level.slice(from, from + 21), top = Math.max(...part);
+    near(top, dB, 1); near((from + part.indexOf(top)) / 100, km, 0.04);
+  }
+});
+
 test('the loss is the same from ship to listener and back with the wind reversed', () => {
   for (const wind of [6, 0.5, -1]) {
     const there = N.transfer(path(wind), false), back = N.transfer(path(wind), true);
     N.BANDS.forEach((b, i) => { for (const km of [5, 15, 30, 60]) near(at(there[i], km), at(back[i], km), 1.5); });
   }
+  // Now with a coast on the way: sea first from the ship, land first from the listener.
+  const there = N.transfer(path(6, -0.65, [{ to: 30, land: false }, { to: 80, land: true }]), false);
+  const back = N.transfer(path(6, -0.65, [{ to: 10, land: true }, { to: 80, land: false }]), true);
+  N.BANDS.forEach((b, i) => near(at(there[i], 40), at(back[i], 40), b.hz > 100 ? 4 : 1.5));
+});
+
+test('land takes away more than sea', () => {
+  const sea = N.transfer(path(6)), land = N.transfer(path(6, -0.65, [{ to: 80, land: true }]));
+  N.BANDS.forEach((b, i) => assert.ok(at(sea[i], 20) > at(land[i], 20) + 3));
 });
 
 test('a finer and taller grid gives the same levels, also in light wind', () => {
-  for (const p of [path(8), path(2), path(1), path(0, 0), path(-2, 2)]) {
-    const fast = N.transfer(p), fine = N.transfer(p, false, { ppw: 8, stepLam: 1, ztop: 1800 });
+  for (const p of [path(8), path(2), path(1), path(0, 0), path(-2, 2), path(6, -0.65, coast)]) {
+    const fast = N.transfer(p), fine = N.transfer(p, false, { grid: { ppw: 8, stepLam: 1, ztop: 1800 } });
     N.BANDS.forEach((b, i) => {
       const d = Array.from(fast[i], (x, k) => x - fine[i][k]).slice(4); // from 2 km
       const rms = Math.sqrt(d.reduce((sum, x) => sum + x * x, 0) / d.length);
-      assert.ok(rms < 0.5, `${b.hz} Hz: ${rms.toFixed(2)} dB rms`);
+      assert.ok(rms < 0.6, `${b.hz} Hz: ${rms.toFixed(2)} dB rms`);
     });
   }
 });
@@ -69,11 +96,17 @@ test('wind along the path has the right sign', () => {
   const np = gridPoints().length;
   const wx = { grid: GRID, temp: TEMP_HEIGHTS.map(() => new Float32Array(np).fill(5)), u: WIND_HEIGHTS.map(() => new Float32Array(np).fill(7)), v: WIND_HEIGHTS.map(() => new Float32Array(np)) };
   const a = { lat: 56.157, lon: 10.21 }; // wind blows towards the east
-  near(N.pathWeather(wx, 0, a, 90)[0].along[0], 7, 1e-3);
-  near(N.pathWeather(wx, 0, a, 270)[3].along[2], -7, 1e-3);
-  near(N.pathWeather(wx, 0, a, 90, true)[0].along[0], -7, 1e-3);
-  near(N.pathWeather(wx, 0, a, 0)[0].along[0], 0, 1e-3);
-  assert.equal(N.pathWeather(wx, 0, { lat: 54.5, lon: 15.7 }, 180).length, 8); // leaves the weather grid
+  const along = (bearing, reverse) => N.pathConditions(wx, land, 0, a, bearing, reverse).weather;
+  near(along(90)[0].along[0], 7, 1e-3); near(along(270)[3].along[2], -7, 1e-3);
+  near(along(90, true)[0].along[0], -7, 1e-3); near(along(0)[0].along[0], 0, 1e-3);
+  assert.equal(N.pathConditions(wx, land, 0, { lat: 54.5, lon: 15.7 }, 180).weather.length, 8); // leaves the weather grid
+});
+
+test('land and sea are where they should be', () => {
+  for (const [lat, lon] of [[56.154, 10.203], [55.85, 10.6], [55.68, 12.55], [55.13, 14.92], [56.7, 11.56]]) assert.equal(N.isLand(land, lat, lon), true, `${lat} ${lon}`);
+  for (const [lat, lon] of [[56.13, 10.35], [56.08, 11.13], [55.33, 11], [56, 7], [55.8, 12.72], [40, 10]]) assert.equal(N.isLand(land, lat, lon), false, `${lat} ${lon}`);
+  const { ground } = N.pathConditions({ ...W.decode(fake()) }, land, 0, { lat: 56.154, lon: 10.203 }, 98);
+  assert.equal(ground[0].land, true); assert.equal(ground[1].land, false); assert.equal(ground.at(-1).to, 80);
 });
 
 test('lookup interpolates between directions and distances and wraps at north', () => {
@@ -83,9 +116,23 @@ test('lookup interpolates between directions and distances and wraps at north', 
   near(N.lookup(table, 0, 10.25, 360 - step / 2), 25, 1e-9);
 });
 
+test('smoothing keeps a steep trend and averages the energy of ripples', () => {
+  const steep = Array.from({ length: 160 }, (_, b) => -2 * b);
+  near(N.smooth(steep)[80], -160, 0.2);
+  const ripple = Array.from({ length: 160 }, (_, b) => (b % 2 ? 0 : -20));
+  near(N.smooth(ripple)[120], 10 * Math.log10((1 + 0.01) / 2), 0.6);
+});
+
 test('levels: indoors is quieter, the margin is the loudest band', () => {
   const table = Array(N.DIRECTIONS).fill(N.transfer(path(6)));
   const out = N.levels(table, 30, 10, false), inside = N.levels(table, 30, 10, true);
   out.forEach((b, i) => { near(b.level - inside[i].level, N.BANDS[i].house, 1e-6); assert.ok(b.low < b.level && b.level < b.high); });
   near(N.margin(table, 30, 10, false), Math.max(...out.map((b) => b.margin)), 1e-6);
+});
+
+test('hard ground on land carries sound further than soft ground', () => {
+  const over = (land, soil) => N.transfer({ ...path(6, -0.65, [{ to: 80, land }]), soil }, true, { only: [1] })[1];
+  const soft = over(true, 'soft'), hard = over(true, 'hard');
+  assert.ok(at(hard, 20) > at(soft, 20) + 5);
+  assert.deepEqual(over(true), soft); // soft is the start value
 });

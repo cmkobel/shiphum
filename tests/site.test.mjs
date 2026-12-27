@@ -3,19 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as W from '../site/js/weather.js';
 import * as P from '../site/js/places.js';
+import { fake } from './fake-weather.mjs';
 
 const postcodes = JSON.parse(readFileSync(new URL('../site/data/postcodes.json', import.meta.url)));
 const near = (a, b, tol = 1e-3) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
-
-function fake({ hours = 3, temp = () => 5, speed = () => 10, from = () => 270, t0 = 1798401600 } = {}) {
-  return W.gridPoints().map(([lat, lon]) => {
-    const row = (f, z) => Array.from({ length: hours }, (_, t) => f(lat, lon, z, t));
-    const hourly = { time: Array.from({ length: hours }, (_, t) => t0 + 3600 * t) };
-    for (const z of W.TEMP_HEIGHTS) hourly[`temperature_${z}m`] = row(temp, z);
-    for (const z of W.WIND_HEIGHTS) { hourly[`wind_speed_${z}m`] = row(speed, z); hourly[`wind_direction_${z}m`] = row(from, z); }
-    return { hourly };
-  });
-}
 
 test('wind keeps its speed and compass direction', () => {
   for (const d of [0, 45, 90, 180, 270, 359]) {

@@ -14,7 +14,7 @@
 <aside id="panel" aria-label="Controls">
   <header>
     <h1>shiphum</h1>
-    <p>How hum from one ship carries in over land in the forecast weather. Real ship traffic comes next.</p>
+    <p>How hum from ships carries in over land in the forecast weather. A simulation, not yet tested with microphones.</p>
   </header>
 
   <section>
@@ -32,13 +32,16 @@
     <button id="retry" type="button" hidden>Try again</button>
     <div id="noise" hidden>
       <h2 id="verdict"></h2>
-      <p id="ship-text"></p>
+      <p id="hum-text"></p>
+      <p class="hint" id="soil-text"></p>
       <table id="bands">
-        <caption>Predicted level in your area, in dB</caption>
-        <thead><tr><th scope="col">Band</th><th scope="col">Average ship</th><th scope="col">All ships</th><th scope="col">Hearing</th></tr></thead>
+        <caption>Level of all ships together in your area, in dB</caption>
+        <thead><tr><th scope="col">Band</th><th scope="col">Typical</th><th scope="col">80 % of the time</th><th scope="col">Hearing</th></tr></thead>
         <tbody id="levels"></tbody>
       </table>
-      <p class="hint" id="caveat"></p>
+      <p class="hint">“Hearing” is the average threshold in silence. People differ by about 6 dB.</p>
+      <h3>Test ship</h3>
+      <p id="ship-text"></p>
     </div>
     <div id="readout" hidden>
       <h2 id="headline"></h2>
@@ -64,14 +67,22 @@
       <label><input type="radio" name="where" value="out" checked><span>Outdoors</span></label>
       <label><input type="radio" name="where" value="in"><span>Indoors</span></label>
     </fieldset>
+    <fieldset id="soil">
+      <legend>Ground on land</legend>
+      <label><input type="radio" name="soil" value="soft" checked><span>Soft ground</span></label>
+      <label><input type="radio" name="soil" value="hard"><span>Hard ground</span></label>
+    </fieldset>
+    <p class="hint">Soft is farmland. Hard reflects nearly all sound. Which one fits low-pitched hum best is not known.</p>
     <p class="hint" id="mode-hint"></p>
     <ul id="legend" aria-label="Colours: average ship compared with the hearing threshold">
-      <li><i style="background: var(--n4)"></i>Over 20 dB above hearing</li>
+      <li><i style="background: var(--n4)"></i>Average ship over 20 dB above hearing</li>
       <li><i style="background: var(--n3)"></i>10 to 20 dB above</li>
       <li><i style="background: var(--n2)"></i>0 to 10 dB above: just audible</li>
       <li><i style="background: var(--n1)"></i>Up to 10 dB below: only louder ships</li>
     </ul>
     <p class="hint" id="progress" role="status"></p>
+    <label class="check"><input id="show-traffic" type="checkbox" checked> Average ship traffic</label>
+    <p class="hint scale">Few ships <i style="background: var(--t1)"></i><i style="background: var(--t2)"></i><i style="background: var(--t3)"></i><i style="background: var(--t4)"></i> Many</p>
     <label class="check"><input id="show-wind" type="checkbox" checked> Wind</label>
     <fieldset id="heights">
       <legend>Wind height</legend>
@@ -87,7 +98,7 @@
     <h2>Why the weather matters</h2>
     <p>Sound bends towards colder or slower-moving air. Downwind, or when warmer air lies on top of cold air, it bends back to the ground and carries far. Upwind it bends away and fades quickly.</p>
     <h2>What the model leaves out</h2>
-    <p>Hills, buildings and forest are ignored, and land reflects sound as well as water does, so levels inland are probably too high. Wind in trees, waves and road traffic can cover the hum. Ships differ far more than the weather forecast does.</p>
+    <p>Hills, buildings and forest are ignored, and all land has the same ground. Ships under 90 m and ships at berth are not counted. Traffic is the average of 12 days in 2026, not where ships are right now. Wind in trees, waves and road traffic can cover the hum.</p>
     <p><a href="https://github.com/cmkobel/shiphum/blob/main/REFERENCES.md">Sources and literature</a></p>
   </section>
 </aside>
@@ -95,8 +106,8 @@
 <main id="map" aria-label="Map of Denmark"></main>
 
 <div id="timebar">
-  <output id="when" for="t">–</output>
-  <input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled>
+  <div><output id="when" for="t">–</output><span id="forecast-label" hidden>Ship hum at 63 Hz</span></div>
+  <div id="axis"><svg id="forecast" role="img" hidden></svg><input id="t" type="range" min="0" max="48" step="1" value="0" aria-label="Forecast hour" disabled></div>
   <span id="end"></span>
 </div>
 <script type="module" src="js/main.js"></script>
