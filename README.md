@@ -43,9 +43,9 @@ Tones from a lighthouse, measured 750 m inland after 9 km of sea in the Kalmar S
 | Same result as the authors' calculation without turbulence, rms | within 6 dB | 9 dB, **no** | 10 dB, **no** |
 
 - **What it means.** The model gets the big differences between days partly right, but a single hour can be up to about 30 dB wrong. The authors' own calculation, with the original weather data and turbulence, would not have met the limits either: correlation 0.66 and 0.55, spread 10 dB.
-- **80 Hz.** The paper and the report behind it give losses that differ by 12 to 16 dB for the same days, without an explanation. The daily means of the model are within about 5 dB of the report on four of seven days, and of the paper on two of six.
+- **80 Hz.** The paper gives losses 9 to 13 dB lower than the report behind it for the same days, without an explanation. That is by the report's own formula. If its numbers are converted in the way that makes 200 Hz agree, the difference is 14 to 18 dB. The daily means of the model are within about 5 dB of the report, by its formula, on four of seven days, and of the paper on two of six.
 - **The authors' calculation is not a sure answer.** Their printed 80 Hz sound field is about 8 dB louder than is possible 1 km from the source. Ours is within 0.1 dB of the exact solution there in still air.
-- **Weak points of the test.** The sound speed was read from the colours of a chart. Random errors of 0.5 m/s in it change the correlation by about 0.1, which is not enough to explain the result. The same profile was used along the whole path, and 200 Hz is above our bands.
+- **Weak points of the test.** The sound speed was read from the colours of a chart. Random errors of 0.5 m/s in it change the correlation by about 0.1, which is not enough to explain the result. The same profile was used along the whole path, and 200 Hz is above our bands. The 200 Hz level is compared on the scale of the paper. By the report's formula the measured loss is 5.5 dB lower. Soft ground is then 1 dB too quiet and hard ground 6 dB too loud, so the verdicts are the same.
 
 ### Main uncertainties
 

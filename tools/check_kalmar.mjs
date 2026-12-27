@@ -8,7 +8,7 @@ const data = JSON.parse(readFileSync(new URL('./kalmar2005.json', import.meta.ur
 const COAST = 9000, MICROPHONE = 9750, BIN = 500, SOURCE_HEIGHT = 30, MICROPHONE_HEIGHT = 1.7; // metres
 // air: absorption over the path in dB, mean of the report. ztop as for the nearest band on the site.
 // scale: what to add to the report's loss plus absorption. At 200 Hz the same measurements are 2.5 dB higher in the paper.
-// At 80 Hz the two disagree by 12 to 16 dB, so the report's own formula is used and the level cannot be judged.
+// At 80 Hz the paper is 9 to 13 dB below the report's own formula, which is used here, so the level cannot be judged.
 const TONES = [{ hz: 80, air: 1.5, ztop: 900, scale: -3 }, { hz: 200, air: 7.6, ztop: 600, scale: 2.5 }];
 
 function profile(c) {
