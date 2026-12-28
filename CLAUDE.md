@@ -21,6 +21,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 - `site/js/pictures.js`, `site/js/chart.js`: noise and traffic pictures; forecast and weather charts.
 - `site/js/main.js`: map, sidebar, time slider.
 - `tools/traffic.py`, `tools/land.py`: make `site/data/traffic.json` and `land.json`. `tools/check_traffic.mjs` checks the traffic average against real positions. `tools/check_kalmar.mjs` checks the model against sound measured over 10 km of sea.
+- `tools/predict.mjs`: predicts the levels at a place for past hours, as CSV, with the site's own model and archived weather.
 - `papers/`: the user's copies of papers. Ignored by git. They are copyrighted, so never commit or publish them.
 - `site/vendor/`: copied libraries. Do not edit; replace with a new release.
 
@@ -50,6 +51,7 @@ A static website that simulates how low-frequency hum from ships carries in over
 ## Decisions
 
 - **Weather requests:** one request covers all of Denmark (88 points) and counts as many calls at Open-Meteo, so a few dozen page loads in an hour can use up the free limit for a network. The browser therefore keeps a forecast for 3 hours, and longer as a reserve. Browser tests must use made-up weather (`tests/fake-weather.mjs`), never the real service.
+- **Past weather:** Open-Meteo keeps the DMI forecasts at all our heights from 2024-06-28T12, so there is no need to save forecasts ourselves.
 - **Traffic forecast:** use average traffic per map cell, about 2 km, and let the weather forecast do the rest. Live ship positions are not needed.
 - **What counts as traffic:** ships of 90 m or more moving at 3 knots or more, one day a month. Ferries and cruise ships are kept apart from cargo ships in the file, and the site says which of them dominates. Ships at berth are left out, because their loudness is unknown.
 - **Range of levels:** drawn from random moments, with ships independent of each other and loudness normally distributed in dB.

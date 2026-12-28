@@ -13,7 +13,7 @@ The question behind it: can the combined hum of many ships in a shipping lane be
 | 1 | Map, postcode search, wind and temperature up to 250 m, 48 hours ahead | done |
 | 2 | Noise model for one ship in the forecast weather | done |
 | 3 | Average ship traffic for all of Denmark, and the sound of all ships together | done, first version |
-| 4 | Comparison with notes of when the hum is heard | next |
+| 4 | Comparison with notes of when the hum is heard | next: past hours can be predicted, see below |
 | 5 | Comparison with microphone recordings | planned |
 
 ## The noise model
@@ -56,6 +56,14 @@ Tones from a lighthouse, measured 750 m inland after 9 km of sea in the Kalmar S
 - **Terrain.** Hills, buildings and forest are ignored.
 - **Not counted.** Ships under 90 m, ships at berth, and changes in traffic over the day and year.
 - **Background noise.** Audible means above the average hearing threshold in silence. Wind, waves and traffic can cover the hum.
+
+## Predict past hours
+
+```sh
+node tools/predict.mjs 8000 2026-12-20T21 2026-12-21T06 > prediction.csv
+```
+
+This gives the level in each band for every hour, for both kinds of ground, outdoors and indoors, to compare with notes and recordings. Hours are in UTC. The weather is DMI's archived forecast, which starts on 28 June 2024 [openmeteo]. It is made of the first hours of each model run, so this tests the sound model and not the forecast two days ahead. The place never leaves your computer.
 
 ## Update the traffic data
 

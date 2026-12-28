@@ -56,7 +56,7 @@ None of these is a recording of ship hum on land across several kilometres of se
 | Key | Source | Use here | Licence |
 |---|---|---|---|
 | dmi-harmonie | DMI, [HARMONIE AROME weather model](https://www.dmi.dk/friedata/dokumentation/data/forecast-data-weather-model-harmonie) | Wind and temperature up to 250 m | CC BY 4.0 (through openmeteo) |
-| openmeteo | Zippenfenig, P. *Open-Meteo.com Weather API*. https://doi.org/10.5281/zenodo.7970649 | Delivers the DMI model to the browser. Free for non-commercial use, up to 10,000 calls a day. | CC BY 4.0 |
+| openmeteo | Zippenfenig, P. *Open-Meteo.com Weather API*. https://doi.org/10.5281/zenodo.7970649 | Delivers the DMI model to the browser, and [past forecasts](https://open-meteo.com/en/docs/historical-forecast-api) from 28 June 2024 to `tools/predict.mjs`. Free for non-commercial use, up to 10,000 calls a day. | CC BY 4.0 |
 | dma-ais | Danish AIS archive, http://aisdata.ais.dk/ | `site/data/traffic.json`: average number of ships per cell on 12 days in 2026. The test ship starts at the busiest cell near the area. | see [DMA](https://www.dma.dk/safety-at-sea/navigational-information/ais-data) |
 | geonames | [GeoNames postal codes](https://download.geonames.org/export/zip/), downloaded 2026-12-27 | `site/data/postcodes.json`. The five codes below 1000 were removed: they are not areas, and one had wrong coordinates. | CC BY 4.0 |
 | naturalearth | [Natural Earth](https://www.naturalearthdata.com/) 1:10m land and minor islands, version 5.1.2 | `site/data/land.json`: land or sea on a 1 km grid. Small islands such as Endelave and Tunø are missing. | public domain |
