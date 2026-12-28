@@ -1,5 +1,5 @@
 import * as maplibregl from '../vendor/maplibre-gl/maplibre-gl.mjs';
-import { WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, windAt } from './weather.js';
+import { GRID, WIND_HEIGHTS, compass, inversion, loadWeather, profileAt, weights, windAt } from './weather.js';
 import { number } from './format.js';
 import { fromHash, pointPlace, search, toHash } from './places.js';
 import { BANDS, RANGE, covers, destination, fan, isShadow, levels, margin, offset, pathConditions, paths } from './noise.js';
@@ -34,6 +34,9 @@ function readPlace() {
     return p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && typeof p.label === 'string' ? p : null;
   } catch { return null; }
 }
+
+/** The chosen area, or null where there is no weather or traffic data. Everything about sound must use this, not state.place. */
+const area = () => (state.place && weights(GRID, state.place.lat, state.place.lon) ? state.place : null);
 
 // ---------- map ----------
 
@@ -154,7 +157,7 @@ function showShip() {
 /** Put the ship at the busiest spot within reach of the area. Only on request: it never moves while the visitor watches. */
 function bringShip() {
   if (!shipTraffic) return; // called again when the traffic is loaded
-  const { place } = state, near = place ? trafficHere().cells : shipTraffic.cells;
+  const place = area(), near = place ? trafficHere().cells : shipTraffic.cells;
   const spot = near.length ? near.reduce((a, b) => (b.ships > a.ships ? b : a)) : nearby(shipTraffic.cells, place, Infinity).reduce((a, b) => (b.km < a.km ? b : a));
   const points = [spot, ...(place ? [place] : [])], view = map.getBounds();
   if (!points.every((p) => view.contains([p.lon, p.lat]))) {
@@ -163,11 +166,11 @@ function bringShip() {
   }
   moveShip({ lat: spot.lat, lon: spot.lon });
 }
-const outOfReach = () => !!state.place && !!state.ship && offset(state.place, state.ship).km > RANGE;
+const outOfReach = () => !!area() && !!state.ship && offset(area(), state.ship).km > RANGE;
 
 // Tables of sound loss. One around the area answers everything about the area; one around the ship is only for the map.
 // There is nothing to calculate before the visitor has chosen an area or asked for the ship.
-const areaRequest = () => state.place && { heard: true, centre: { lat: state.place.lat, lon: state.place.lon }, hour: state.hour };
+const areaRequest = () => area() && { heard: true, centre: { lat: area().lat, lon: area().lon }, hour: state.hour };
 const shipRequest = () => state.ship && { heard: false, centre: state.ship, hour: state.hour };
 const mapRequest = () => (state.mode === 'ship' ? shipRequest() : areaRequest());
 const keyOf = ({ heard, centre, hour }) => `${heard} ${centre.lat} ${centre.lon} ${hour} ${state.soil}`;
@@ -181,8 +184,8 @@ let timer = 0, direction = 1; // the way the slider was last moved
 function updateNoise() {
   if (!state.wx) return;
   clearTimeout(timer);
-  const requests = { map: mapRequest(), area: areaRequest() };
-  if (state.mode === 'heard') requests.area = null; // the same table
+  // Each slot always holds the same kind of table. Otherwise a new view could replace a table that is still needed.
+  const requests = { map: state.mode === 'ship' ? shipRequest() : null, area: areaRequest() };
   const missing = Object.entries(requests).filter(([, request]) => request && !tableOf(request));
   drawNoise(); render();
   // A table that is already on its way is left to finish.
@@ -194,7 +197,7 @@ function updateNoise() {
 
 /** Calculate the hours next to the chosen one in advance, one table at a time, so that the slider responds at once. */
 function lookAhead() {
-  if (slow && state.place && !forecasts.has(forecast.key)) return; // called again when the forecast is ready
+  if (slow && area() && !forecasts.has(forecast.key)) return; // called again when the forecast is ready
   for (const hour of [state.hour + direction, state.hour - direction]) {
     if (hour < 0 || hour >= state.wx.time.length) continue;
     for (const request of [mapRequest(), areaRequest()]) {
@@ -318,7 +321,7 @@ function drawTraffic() {
 let near = { key: '' };
 /** Traffic within reach of the area, prepared once per place. */
 function trafficHere() {
-  const { place } = state, key = `${place.lat} ${place.lon}`;
+  const place = area(), key = `${place.lat} ${place.lon}`;
   if (near.key !== key) {
     const cells = nearby(shipTraffic.cells, place);
     near = { key, cells, moments: drawMoments(cells), ships: cells.reduce((s, c) => s + c.ships, 0) };
@@ -330,8 +333,8 @@ function trafficHere() {
 let forecast = { key: '' };
 const forecasts = new Map(); // finished ones, so that switching back is instant
 async function updateForecast() {
-  const { place, wx } = state;
-  if (!place || !wx || unable) return;
+  const { wx } = state, place = area();
+  if (!place || !wx || unable) { renderForecast(); return; }
   const key = `${place.lat} ${place.lon} ${state.soil}`;
   if (forecast.key === key) { renderForecast(); return; }
   if (forecasts.has(key)) { forecast = forecasts.get(key); renderForecast(); return; }
@@ -361,7 +364,7 @@ async function updateForecast() {
 }
 
 function renderForecast() {
-  const { place, wx, indoors } = state, svg = $('forecast'), { hearing } = BANDS[FORECAST.band];
+  const { wx, indoors } = state, place = area(), svg = $('forecast'), { hearing } = BANDS[FORECAST.band];
   $('forecast-note').hidden = !!place;
   const last = wx ? wx.time.length - 1 : 48, view = { hearing, last, now: state.hour, pending: !!place && !!wx && !unable };
   const busy = (yes) => { $('chart-busy').hidden = !yes; $('chart-name').hidden = yes; }; // takes the place of the name, so that nothing moves
@@ -388,7 +391,7 @@ function enough(rows) {
 
 /** The answer for the chosen area, as text and numbers. */
 function renderNoise() {
-  const { place, indoors } = state, rows = tableOf(areaRequest()) ?? enough(partOf(areaRequest())?.rows);
+  const { indoors } = state, place = area(), rows = tableOf(areaRequest()) ?? enough(partOf(areaRequest())?.rows);
   $('mode-hint').textContent = state.mode === 'ship' ? 'Orange viser, hvor skibet kan høres. Træk i skibet for at flytte det.'
     : place ? 'Orange viser, hvor et skib skal være, for at du kan høre det.' : 'Vælg dit område for at se, hvor et skib skal være, for at du kan høre det.';
   renderShip();
@@ -412,7 +415,7 @@ function renderNoise() {
 
 /** What the test ship would give in the chosen area. */
 function renderShip() {
-  const { place, indoors } = state;
+  const { indoors } = state, place = area();
   $('mode-hint').hidden = !state.noise;
   $('ship-box').hidden = !state.noise || state.mode !== 'ship' || !state.ship || !state.wx;
   if ($('ship-box').hidden) return;
